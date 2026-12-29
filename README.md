@@ -4,27 +4,27 @@
 
 ## Small beavers
 
-Read down for the clause budget and across for the variable budget. A single number is exact. A range gives inclusive lower and upper bounds. For example, **B(4, 6) = 7** and **9 ≤ B(5, 7) ≤ 11**.
+A single number is exact. A range gives inclusive lower and upper bounds. For example, **B(4, 6) = 7** and **9 ≤ B(5, 7) ≤ 11**.
 
-| m clauses / n variables | 0 | 1 | 2 | 3 | 4 | 5 | 6 |
-| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| 2 | 0 | 1 | 1 | 1 | 1 | 1 | 1 |
-| 3 | 0 | 1 | 2 | 2 | 2 | 2 | 2 |
-| 4 | 0 | 1 | 3 | 3 | 3 | 3 | 3 |
-| 5 | 0 | 1 | 3 | 5 | 5 | 5 | 5 |
-| 6 | 0 | 1 | 3 | 5 | 7 | 7 | 7 |
-| 7 | 0 | 1 | 3 | 6 | 7–11 | 9–11 | 9–11 |
-| 8 | 0 | 1 | 3 | 7 | 8–13 | 9–15 | 11–15 |
-| 9 | 0 | 1 | 3 | 7 | 9–13 | 10–23 | 11–23 |
-| 10 | 0 | 1 | 3 | 7 | 10–13 | 11–29 | 12–31 |
-| 11 | 0 | 1 | 3 | 7 | 11–13 | 12–29 | 13–47 |
-| 12 | 0 | 1 | 3 | 7 | 12–13 | 13–29 | 14–61 |
-| 13 | 0 | 1 | 3 | 7 | 13 | 14–29 | 15–61 |
-| 14 | 0 | 1 | 3 | 7 | 13 | 15–29 | 16–61 |
-| 15 | 0 | 1 | 3 | 7 | 14 | 16–29 | 17–61 |
-| 16 | 0 | 1 | 3 | 7 | 15 | 17–29 | 18–61 |
+**m** = clause budget (rows), **n** = variable budget (columns).
+
+| m/n | 1 | 2 | 3 | 4 | 5 | 6 |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 2 | 1 | 1 | 1 | 1 | 1 | 1 |
+| 3 | 1 | 2 | 2 | 2 | 2 | 2 |
+| 4 | 1 | 3 | 3 | 3 | 3 | 3 |
+| 5 | 1 | 3 | 5 | 5 | 5 | 5 |
+| 6 | 1 | 3 | 5 | 7 | 7 | 7 |
+| 7 | 1 | 3 | 6 | 7–11 | 9–11 | 9–11 |
+| 8 | 1 | 3 | 7 | 8–12 | 9–15 | 11–15 |
+| 9 | 1 | 3 | 7 | 9–12 | 10–23 | 11–23 |
+| 10 | 1 | 3 | 7 | 10–12 | 11–28 | 12–31 |
+| 11 | 1 | 3 | 7 | 11–12 | 12–28 | 13–47 |
+| 12 | 1 | 3 | 7 | 12 | 13–28 | 14–60 |
+| 13 | 1 | 3 | 7 | 13 | 14–28 | 15–60 |
+| 14 | 1 | 3 | 7 | 13 | 15–28 | 16–60 |
+| 15 | 1 | 3 | 7 | 14 | 16–28 | 17–60 |
+| 16 | 1 | 3 | 7 | 15 | 17–28 | 18–60 |
 
 The table comes from `lake exe bounds --table`. [Beavers.bounds](Beavers/Bounds.lean) proves that the two computed endpoints enclose B for all inputs.
 
@@ -81,6 +81,7 @@ The clause bound has initial values $T(0),\ldots,T(4)=0,0,1,2,3$ and recurrence 
 | $n\ge4$, $m=6$ | $7$ | `B_six` |
 | $m+2\ge2^n$ | $\min(m,2^n)-1$ | `B_near` |
 | $n\ge3$, $m=2^n-3$ | $2^n-3$ | `B_minus_three` |
+| $n\ge4$, $m=2^n-4$ | $2^n-4$ | `B_minus_four` |
 
 ### Why five clauses can take five steps
 
@@ -91,6 +92,6 @@ On a directed cycle of $d\ge1$ variables, this construction has $d+2$ clauses an
 ### Other proof ideas
 
 * [Core.lean](Beavers/Core.lean) and [Lower.lean](Beavers/Lower.lean) show that a refutation using r resolutions has an unsatisfiable input core of size at most r+1, regardless of introductions. Splitting the assignment cube constructs minimally unsatisfiable inputs of every size from 1 to $2^n$.
-* [Upper.lean](Beavers/Upper.lean) converts a decision tree to a resolution derivation. [Near.lean](Beavers/Near.lean) shows how to save one or two resolutions when the formula has fewer clauses than assignments.
+* [Upper.lean](Beavers/Upper.lean) converts a decision tree to a resolution derivation. [Near.lean](Beavers/Near.lean) shows how to save one or two resolutions when the formula has fewer clauses than assignments. [Matching.lean](Beavers/Matching.lean) and [Prune.lean](Beavers/Prune.lean) save a third resolution when there are at least four fewer clauses than assignments.
 * [Small.lean](Beavers/Small.lean) and [Sparse.lean](Beavers/Sparse.lean) prove the clause bound by unit propagation, branching, and eliminating a variable when one polarity occurs in just one distinct clause.
 * [Restriction.lean](Beavers/Restriction.lean) proves $B(n+1,m+k)\ge B(n,m)+k$ for $m>0$ and $0\le k\le2^n$. A new selector chooses between an extremal formula and a minimally unsatisfiable k-clause formula for positive k. Restricting the selector preserves a proof of the first formula and accounts separately for at least k resolutions needed by the second. Iterating this argument lifts the cycle lower bounds to larger budgets.
