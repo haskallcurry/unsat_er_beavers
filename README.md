@@ -4,7 +4,7 @@
 
 ## Small beavers
 
-Every entry is verified in Lean. A single number is exact. A range gives inclusive lower and upper bounds in ER steps. Values are nondecreasing down each column through its last feasible row. They can decrease across a row. For example, $B(5,7)=9$ and $B(6,7)=6$.
+Every entry is verified in Lean for **both ER and ordinary resolution**. A single number is exact for both. A range gives inclusive bounds on both maxima, which could differ within the range. Values are nondecreasing down each column through its last feasible row. They can decrease across a row. For example, $B(5,7)=9$ and $B(6,7)=6$.
 
 **m** = clauses (rows), **n** = variables (columns). A cell is blank exactly when no such formula exists, meaning $m \le n$ or $m>2^n$.
 
@@ -26,7 +26,17 @@ Every entry is verified in Lean. A single number is exact. A range gives inclusi
 | 15 |  |  |  | 14 | 18–25 | 20–41 | 20–53 | 21–67 | 24–77 | 27–67 | 29–54 | 23–41 |
 | 16 |  |  |  | 15 | 19–25 | 21–47 | 21–61 | 22–83 | 25–89 | 27–92 | 29–81 | 33–67 |
 
-The command `lake exe bounds --table` prints this table. [Beavers.bounds](Beavers/Bounds.lean) proves that the endpoints enclose B, and [feasible_iff](Beavers/Number.lean) proves the blank-cell rule. The certificate checks run in the Lean kernel.
+The command `lake exe bounds --table` prints this table. [feasible_iff](Beavers/Number.lean) proves the blank-cell rule. The certificate checks run in the Lean kernel.
+
+### Comparing the two proof systems
+
+Every ordinary resolution refutation is an ER refutation with zero introductions. Thus ER lower bounds also apply to ordinary resolution. All the upper bounds here use only resolution. For every $n,m$, including sizes outside the table, [common_bounds](Beavers/Bounds.lean) proves
+
+$$
+\mathrm{lower}(n,m) \le B(n,m) \le B_{\mathrm{Res}}(n,m) \le \mathrm{upper}(n,m).
+$$
+
+[Resolution.B](Beavers/Resolution.lean) uses the same eligible formulas and counts only resolutions. The two maxima agree for all sizes with at most nine clauses or at most four variables. With at most eight clauses or at most four variables, [Resolution.small_iff](Beavers/Bounds.lean) also proves equality of the minimum costs for **each individual formula**. In general, [Resolution.gap](Beavers/Resolution.lean) shows that a strict gap requires at least $m+3$ steps for the ER maximum and $m+4$ for the ordinary maximum.
 
 ### Related work
 
@@ -56,6 +66,9 @@ example : B 5 8 = 10 := B_five_eight
 example : B 5 9 = 13 := B_five_nine
 example : B 6 9 = 13 := B_six_nine
 example : B 5 10 = 15 := B_five_ten
+example : Resolution.B 5 10 = 15 := Resolution.exact_of_bounds (by decide)
+example (n m : Nat) : B n m ≤ Resolution.B n m := Resolution.er_le n m
+example (n : Nat) : B n 9 = Resolution.B n 9 := Resolution.eq_small (Or.inr (by decide))
 example : B 5 10 ≤ B 5 11 := B_mono_clauses (by decide) (by decide)
 example (n : Nat) : B n 9 ≤ 13 := B_nine_upper n
 example : 33 ≤ B 12 16 := B_twin_cycle (n := 12) (by decide)

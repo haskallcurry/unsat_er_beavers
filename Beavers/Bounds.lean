@@ -9,6 +9,7 @@ import Beavers.SevenTen
 import Beavers.CoreProfile
 import Beavers.SixNine
 import Beavers.Monotone
+import Beavers.Resolution
 
 /-! Computable bounds for the exact dimensions. Lower bounds may be
 transported only by constructions which use the required number of
@@ -93,10 +94,8 @@ def lower (n m : Nat) : Nat :=
     ((List.range (n+1)).map fun v => max (cycleBound n m v) (twinBound n m v)).foldr max (initialBound n m)
   else 0
 
-theorem B_deficiency_three {n} (dim : 4 ≤ n) : B n (n+3) ≤ 4*n-7 := by
-  apply (B_spec n (n+3)).2
-  intro F e
-  simpa using (e.core.three (by simpa) (by simp [e.size])).finish
+theorem B_deficiency_three {n} (dim : 4 ≤ n) : B n (n+3) ≤ 4*n-7 :=
+  Nat.le_trans (Resolution.er_le _ _) (Resolution.B_deficiency_three dim)
 
 def upper (n m : Nat) :=
   if feasible n m then
@@ -107,38 +106,69 @@ def upper (n m : Nat) :=
     else min (deficiencyCost n m) (Budget.upper n m)
   else 0
 
-theorem bounds (n m) : lower n m ≤ B n m ∧ B n m ≤ upper n m := by
+theorem lower_le (n m) : lower n m ≤ B n m := by
   by_cases ok : feasible n m
-  · simp only [lower,upper,ok,↓reduceIte]
-    constructor
-    · suffices aux : ∀ L : List Nat, (L.map fun v => max (cycleBound n m v) (twinBound n m v)).foldr max (initialBound n m) ≤ B n m
-        from aux _
-      intro L
-      induction L with
-      | nil => exact initialBound_le ok
-      | cons t L ih =>
-        simp only [List.map_cons,List.foldr_cons]
-        exact Nat.max_le.mpr ⟨Nat.max_le.mpr ⟨cycleBound_le n m t,twinBound_le n m t⟩,ih⟩
-    · split
-      · subst m; exact Nat.le_of_eq (B_one n)
-      split
-      · subst m
-        have h : 2 ≤ n := by
-          match n with
-          | 0 | 1 => contradiction
-          | _+2 => omega
-        exact Nat.le_of_eq (B_two h)
-      · split
-        · rename_i h
-          obtain ⟨hn,hm⟩ := h
-          apply (B_spec n m).2
-          intro F e
-          exact (Small.CoreStep.upper hn hm e.core List.length_range e.size).finish
-        · split
-          · rename_i h
-            rw [h.2]; exact B_deficiency_three h.1
-          exact Nat.le_min.mpr ⟨B_deficiency n m,Nat.le_trans (B_le_budget n m) (Budget.bounds n m).2⟩
-  · simp [lower,upper,ok,B_empty ok]
+  · simp only [lower,ok,↓reduceIte]
+    suffices aux : ∀ L : List Nat, (L.map fun v => max (cycleBound n m v) (twinBound n m v)).foldr max (initialBound n m) ≤ B n m
+      from aux _
+    intro L
+    induction L with
+    | nil => exact initialBound_le ok
+    | cons t L ih =>
+      simp only [List.map_cons,List.foldr_cons]
+      exact Nat.max_le.mpr ⟨Nat.max_le.mpr ⟨cycleBound_le n m t,twinBound_le n m t⟩,ih⟩
+  simp [lower,ok]
+
+/-- Every computed upper bound permits an ordinary refutation
+with zero introductions for each eligible input. -/
+theorem Resolution.le_upper (n m) : Resolution.B n m ≤ upper n m := by
+  by_cases ok : feasible n m
+  · simp only [upper,ok,↓reduceIte]
+    split
+    · subst m; exact Nat.le_of_eq (Resolution.B_one n)
+    rename_i one
+    split
+    · subst m
+      have h : 2 ≤ n := by
+        match n with
+        | 0 | 1 => contradiction
+        | _+2 => omega
+      exact Nat.le_of_eq (Resolution.B_two h)
+    rename_i two
+    split
+    · rename_i h
+      obtain ⟨hn,hm⟩ := h
+      apply (Resolution.B_spec n m).2
+      intro F e
+      exact Small.CoreStep.upper hn hm e.core List.length_range e.size
+    split
+    · rename_i h
+      rw [h.2]; exact Resolution.B_deficiency_three h.1
+    apply Nat.le_min.mpr
+    refine ⟨Resolution.B_deficiency n m,?_⟩
+    have big : ¬ (4 ≤ m ∧ m-2 ≤ n) := by simp [feasible] at ok; omega
+    simp only [Budget.upper,big,↓reduceIte]
+    apply (Resolution.B_spec n m).2
+    intro F e
+    exact Small.profile_ok n m e.core.toProblem (List.Subset.refl _)
+      List.length_range (Nat.le_of_eq e.size)
+  simp [upper,ok,Resolution.B_empty ok]
+
+/-- The same interval contains both maxima, even outside the table. -/
+theorem common_bounds (n m) :
+    lower n m ≤ B n m ∧ B n m ≤ Resolution.B n m ∧ Resolution.B n m ≤ upper n m :=
+  ⟨lower_le n m,Resolution.er_le n m,Resolution.le_upper n m⟩
+
+theorem bounds (n m) : lower n m ≤ B n m ∧ B n m ≤ upper n m :=
+  ⟨lower_le n m,Nat.le_trans (Resolution.er_le n m) (Resolution.le_upper n m)⟩
+
+theorem Resolution.bounds (n m) : lower n m ≤ Resolution.B n m ∧ Resolution.B n m ≤ upper n m :=
+  ⟨Nat.le_trans (lower_le n m) (Resolution.er_le n m),Resolution.le_upper n m⟩
+
+theorem Resolution.exact_of_bounds {n m a : Nat} (h : lower n m = a ∧ upper n m = a) :
+    Resolution.B n m = a := by
+  have := Resolution.bounds n m
+  omega
 
 theorem exact_of_bounds {n m a : Nat} (h : lower n m = a ∧ upper n m = a) : B n m = a := by
   have := bounds n m
@@ -237,4 +267,51 @@ theorem B_minus_five {n} (h : 4 ≤ n) : B n (2^n-5) = 2^n-5 := by
   have := room h
   exact Nat.le_antisymm t (from_three (by omega) (by omega) (by omega))
 
+namespace Resolution
+
+/-- A collapsed interval certifies equality of the two maxima. -/
+theorem eq_of_bounds {n m} (h : lower n m = upper n m) : Beavers.B n m = B n m := by
+  have := common_bounds n m
+  omega
+
+set_option maxHeartbeats 6000000 in
+private theorem small_table : ∀ n ∈ List.range 9, ∀ m ∈ List.range 17,
+    (n ≤ 4 ∨ m ≤ 9 → lower n m = upper n m) ∧
+    (n ≤ 4 ∨ m ≤ 8 → upper n m ≤ m+3) := by decide +kernel
+
+private theorem small_size {n m} (ok : feasible n m) (h : n ≤ 4 ∨ m ≤ 9) :
+    n ∈ List.range 9 ∧ m ∈ List.range 17 := by
+  simp only [feasible,Bool.and_eq_true,decide_eq_true_eq] at ok
+  have : n ≤ 4 → 2^n ≤ 16 := fun le => Nat.pow_le_pow_right (by decide : 0 < 2) le
+  simp only [List.mem_range]
+  omega
+
+/-- Equality of the maxima up to nine clauses, or up to four variables. -/
+theorem eq_small {n m} (h : n ≤ 4 ∨ m ≤ 9) : Beavers.B n m = B n m := by
+  by_cases ok : feasible n m
+  · obtain ⟨a,b⟩ := small_size ok h
+    exact eq_of_bounds ((small_table n a m b).1 h)
+  rw [Beavers.B_empty ok,B_empty ok]
+
+/-- At these sizes the two systems even agree on the minimum for
+each individual formula, at every step budget. -/
+theorem small_iff {n m F k} (e : Eligible n m F) (h : n ≤ 4 ∨ m ≤ 8) :
+    Beavers.Refutes F k ↔ Refutes F k := by
+  by_cases short : k < m+3
+  · exact short_iff e short
+  obtain ⟨a,b⟩ := small_size e.feasible (by omega)
+  have := (small_table n a m b).2 h
+  have := le_upper n m
+  exact ⟨fun _ => ((B_spec n m).1 F e).mono (by omega),Prove.finish⟩
+
+theorem B_clauses (n m) : B n m ≤ Small.cap m := by
+  apply (B_spec n m).2
+  intro F e
+  exact Small.by_clauses m e.core.toState (List.Subset.refl _) (Nat.le_of_eq e.size)
+
+theorem B_nine_upper (n) : B n 9 ≤ 13 := by
+  rw [← eq_small (Or.inr (Nat.le_refl _))]
+  exact Beavers.B_nine_upper n
+
+end Resolution
 end Beavers
