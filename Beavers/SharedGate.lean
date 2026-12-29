@@ -19,22 +19,6 @@ def Share (S : CNF) (R : Clause) :=
   ∀ w v, Subadditive w → Subadditive v →
     w R + v empty ≤ total (fun C => max (w C) (v C)) S + 2 * v R
 
-private theorem total_sub (w : Clause → Nat) {T} (nd : S.Nodup) (sub : S ⊆ T) :
-    total w S ≤ total w T := by
-  induction S generalizing T with
-  | nil => exact Nat.zero_le _
-  | cons C S ih =>
-    obtain ⟨nm,nd⟩ := List.nodup_cons.mp nd
-    obtain ⟨m,s⟩ := List.cons_subset.mp sub
-    obtain ⟨A,B,rfl⟩ := List.mem_iff_append.mp m
-    have le := ih nd (T := A ++ B) (by
-      intro D d
-      have := s d
-      have ne : D ≠ C := by rintro rfl; contradiction
-      simpa [ne] using this)
-    simp only [total,List.map_append,List.map_cons,List.sum_append,List.sum_cons] at le ⊢
-    omega
-
 theorem Count.total_le (h : Count F x y z w) (nd : S.Nodup) (sub : S ⊆ gates x y z ++ F) :
     total w S ≤ F.length + w (negGate x y z) := by
   have b (T : CNF) (sub : T ⊆ F) : total w T ≤ T.length := by

@@ -42,6 +42,22 @@ structure Trace (L S : CNF) (r : Nat) : Prop where
 
 variable {L S M : CNF} {r t : Nat}
 
+theorem total_sub (w : Clause → Nat) {T} (nd : S.Nodup) (sub : S ⊆ T) :
+    total w S ≤ total w T := by
+  induction S generalizing T with
+  | nil => exact Nat.zero_le _
+  | cons C S ih =>
+    obtain ⟨nm,nd⟩ := List.nodup_cons.mp nd
+    obtain ⟨m,s⟩ := List.cons_subset.mp sub
+    obtain ⟨A,B,rfl⟩ := List.mem_iff_append.mp m
+    have le := ih nd (T := A ++ B) (by
+      intro D d
+      have := s d
+      have ne : D ≠ C := by rintro rfl; contradiction
+      simpa [ne] using this)
+    simp only [total,List.map_append,List.map_cons,List.sum_append,List.sum_cons] at le ⊢
+    omega
+
 theorem Trace.near (a : Trace L S r) (le : L.length + r ≤ S.length + 1) :
     Transfers L S ∨ Shares L S := by
   rcases a.paid le with h | ⟨R,t⟩
