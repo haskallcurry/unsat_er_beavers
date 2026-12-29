@@ -1,4 +1,5 @@
 import Beavers.Rank
+import Beavers.Number
 
 namespace Beavers
 theorem Derive.first {F G r} (d : Derive F G r 0) (pos : 0 < r) :
@@ -69,7 +70,6 @@ def combine (c d i : Nat) := (c ^^^ 2^(2*i+1)) ||| (d ^^^ 2^(2*i))
 
 theorem combine_eq {c d i} (p : decode c (i,true)) (q : decode d (i,false)) :
     decode (combine c d i) = resolve (decode c) (decode d) i := by
-
   have y : index (i,false) = 2*i := rfl
   funext l
   simp only [decode,combine,Nat.testBit_or,Nat.testBit_xor,Nat.testBit_two_pow,← y,
@@ -218,6 +218,48 @@ theorem verify_sound {db W k L mask d} (tab : Trusted db W k)
         rw [Nat.testBit_and,Bool.and_eq_true] at e
         exact e.1) g
   simpa only [List.map_cons,combine_eq p q] using aux
+
+def join512 (lo hi : Nat) := lo ||| (hi <<< 512)
+
+def Covers (inputs : List Nat) : Prop :=
+  ∀ a b c d : Bool, ∃ x ∈ inputs, ∀ i ∈ List.range 4,
+    x.testBit (index (i,[a,b,c,d][i]?.getD false)) = false
+
+instance (inputs) : Decidable (Covers inputs) := by unfold Covers; infer_instance
+
+theorem bounded (inputs : List Nat) : Bounded (inputs.map decode) 4 := by
+  rintro i ⟨C,c,b,p⟩
+  obtain ⟨D,_,rfl⟩ := List.mem_map.mp c
+  exact p.1
+
+theorem unsat {inputs} (t : Covers inputs) : Unsat (inputs.map decode) := by
+  intro v m
+  obtain ⟨x,p,h⟩ := t (v 0) (v 1) (v 2) (v 3)
+  obtain ⟨⟨i,z⟩,⟨hi,q⟩,e⟩ := m (decode x) (List.mem_map_of_mem p)
+  change i < 4 at hi
+  change v i = z at e
+  subst z
+  have eq : [v 0,v 1,v 2,v 3][i]?.getD false = v i := by
+    match i with
+    | 0 | 1 | 2 | 3 => rfl
+    | _+4 => omega
+  have f := h i (List.mem_range.mpr hi)
+  rw [eq] at f
+  exact Bool.noConfusion (q.symm.trans f)
+
+/-- Check the witnesses and the resolution prefixes independently. -/
+theorem certify {db samples k d inputs}
+    (good : Trusted db samples k)
+    (test : verify db samples.length inputs (2^samples.length-1) d)
+    (start : ∀ x ∈ inputs, x < 256 ∧ lookup db samples.length x = 2^samples.length-1)
+    (cover : Covers inputs) (hk : 2 ≤ k) (hd : d ≤ 3) : k+d ≤ B 4 inputs.length := by
+  have pos := Nat.two_pow_pos samples.length
+  have seq : Survives (inputs.map decode) k d := by
+    apply verify_sound (mask := 2^samples.length-1) good (by omega) _ test
+    intro c m
+    obtain ⟨le,eq⟩ := start c m
+    exact ⟨le,by rw [eq]; simp⟩
+  exact seq.lower hk hd ((B_spec 4 inputs.length).1 _ ⟨bounded inputs,by simp,unsat cover⟩)
 
 end Certificate
 end Beavers

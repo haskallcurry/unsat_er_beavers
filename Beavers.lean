@@ -10,6 +10,7 @@ example : B 2 4 = 3 := exact_of_bounds (by decide)
 example : B 3 5 = 5 := exact_of_bounds (by decide)
 example : B 3 6 = 5 := exact_of_bounds (by decide)
 example : B 4 6 = 7 := exact_of_bounds (by decide)
+example : B 4 7 = 8 := exact_of_bounds (by decide)
 example : B 4 8 = 11 := exact_of_bounds (by decide)
 example : B 4 9 = 11 := exact_of_bounds (by decide)
 example : B 4 10 = 11 := exact_of_bounds (by decide)
@@ -19,6 +20,6 @@ example : B 4 13 = 13 := exact_of_bounds (by decide)
 example : B 4 14 = 13 := exact_of_bounds (by decide)
 example : B 4 15 = 14 := exact_of_bounds (by decide)
 example : B 4 16 = 15 := exact_of_bounds (by decide)
-example : 9 ≤ B 5 7 ∧ B 5 7 ≤ 11 := bounds 5 7
+example : B 5 7 = 9 := exact_of_bounds (by decide)
 
 end Beavers

@@ -1,6 +1,7 @@
 import Beavers.Cycle
 import Beavers.Profile
 import Beavers.Eight
+import Beavers.Seven
 import Beavers.Restriction
 
 namespace Beavers
@@ -51,6 +52,12 @@ theorem B_five {n} (h : 3 ≤ n) : B n 5 = 5 :=
 
 theorem B_six {n} (h : 4 ≤ n) : B n 6 = 7 :=
   Nat.le_antisymm (B_clauses n 6) (Cycle.lower (t := 3) h (by decide))
+
+theorem B_seven {n} (h : 5 ≤ n) : B n 7 = 9 := by
+  apply Nat.le_antisymm _ (Cycle.lower (t := 4) h (by decide))
+  apply (B_spec n 7).2
+  rintro F ⟨_,l,u⟩
+  exact (Small.seven (Small.initial u) (List.Subset.refl _) l).finish
 
 theorem B_near {n m} (h : 2^n ≤ m+2) : B n m = min m (2^n)-1 := by
   have := B_lower n m
@@ -111,18 +118,29 @@ theorem matchingBound_le (n m) : matchingBound n m ≤ B n m := by
     omega
   · exact Nat.zero_le _
 
+def initialBound (n m : Nat) :=
+  if n = 4 ∧ m = 7 then 8 else max (matchingBound n m) (min m (2^n)-1)
+
+theorem initialBound_le (n m) : initialBound n m ≤ B n m := by
+  unfold initialBound
+  split
+  · rename_i h
+    obtain ⟨rfl,rfl⟩ := h
+    exact Certificate.Seven.lower
+  · exact Nat.max_le.mpr ⟨matchingBound_le n m,B_lower n m⟩
+
 def lower (n m : Nat) : Nat :=
-  ((List.range n).map (cycleBound n m)).foldr max (max (matchingBound n m) (min m (2^n)-1))
+  ((List.range n).map (cycleBound n m)).foldr max (initialBound n m)
 
 def upper := Small.profile
 
 theorem bounds (n m) : lower n m ≤ B n m ∧ B n m ≤ upper n m := by
   constructor
-  · suffices aux : ∀ L : List Nat, (L.map (cycleBound n m)).foldr max (max (matchingBound n m) (min m (2^n)-1)) ≤ B n m
+  · suffices aux : ∀ L : List Nat, (L.map (cycleBound n m)).foldr max (initialBound n m) ≤ B n m
       from aux _
     intro L
     induction L with
-    | nil => exact Nat.max_le.mpr ⟨matchingBound_le n m,B_lower n m⟩
+    | nil => exact initialBound_le n m
     | cons t L ih =>
       simp only [List.map_cons,List.foldr_cons]
       exact Nat.max_le.mpr ⟨cycleBound_le n m t,ih⟩
@@ -138,5 +156,19 @@ theorem exact_of_bounds {n m a : Nat} (h : lower n m = a ∧ upper n m = a) : B 
 theorem B_four_plateau {m} (lo : 8 ≤ m) (hi : m ≤ 11) : B 4 m = 11 :=
   Nat.le_antisymm (Nat.le_trans (B_mono (Nat.le_refl _) hi) (bounds 4 11).2)
     (Nat.le_trans Certificate.Eight.lower (B_mono (Nat.le_refl _) lo))
+
+def fourValue (m : Nat) :=
+  if m ≤ 4 then m-1 else if m = 5 then 5 else if m ≤ 7 then m+1
+  else if m ≤ 11 then 11 else if m ≤ 13 then m else min m 16 - 1
+
+theorem B_four (m) : B 4 m = fourValue m := by
+  by_cases sm : m < 16
+  · have eq : ∀ j ∈ List.range 16, lower 4 j = fourValue j ∧ upper 4 j = fourValue j :=
+      by decide +kernel
+    exact exact_of_bounds (eq m (List.mem_range.mpr sm))
+  · rw [B_dense (by change 16 ≤ m; omega)]
+    unfold fourValue
+    change 16-1 = _
+    (repeat' split) <;> omega
 
 end Beavers

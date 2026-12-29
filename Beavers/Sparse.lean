@@ -34,7 +34,8 @@ unit, follow it. After dropping that clause, the old pivot can be forgotten. -/
 theorem follow {F G A l} (sub : G ⊆ F) (unit : ¬ HasUnit F A) (f : Free A l)
     (b : State G (add (flip l) A)) (bal : ¬ Repeated F (flip l))
     (sh : HasUnit G (add (flip l) A)) :
-    ∃ k, Free A k ∧ State (dropLit G k) (add (flip k) A) ∧ (dropLit G k).length < G.length := by
+    ∃ k, Free A k ∧ State (dropLit G k) (add (flip k) A) ∧ (dropLit G k).length < G.length ∧
+      HasUnit (dropLit F (flip k)) (add k A) := by
   obtain ⟨E,e,⟨v,u,g⟩,t⟩ := sh
   have ec := sub e
   have old : ¬ Short A E := fun sh =>
@@ -63,7 +64,18 @@ theorem follow {F G A l} (sub : G ⊆ F) (unit : ¬ HasUnit F A) (f : Free A l)
     intro J j h
     obtain ⟨m,n⟩ := in_drop.mp j
     exact bal ⟨J,sub m,E,ec,by rintro rfl; contradiction,h,ep⟩)
-  exact ⟨k,kk,z,drop_one e kp⟩
+  have no : ¬ E (flip k) := by
+    intro h
+    have ne : v k.1 ≠ k.2 := fun t => g ⟨k,kp,t⟩
+    exact g ⟨flip k,h,by simp [flip]; cases u : k.2 <;> simp_all⟩
+  refine ⟨k,kk,z,drop_one e kp,E,in_drop.mpr ⟨ec,no⟩,⟨v,?_,g⟩,flip l,?_⟩
+  · rintro ⟨j,rfl | p,q⟩
+    · exact g ⟨_,kp,q⟩
+    · exact u ⟨j,Or.inr p,q⟩
+  · intro j p
+    have := a j p
+    simp only [add,or_left_comm] at this ⊢
+    exact this
 
 /-- Resolve all occurrences of l against the sole clause containing
 its opposite. Unaffected clauses are carried along at zero cost. -/
@@ -241,7 +253,7 @@ theorem by_clauses (m : Nat) {F A H} (s : State F A) (sub : F ⊆ H) (len : F.le
         exact ⟨J,r+k,X,der.trans h,x,u,by omega⟩
       -- A costly elimination leaves at most three clauses on this branch.
       by_cases sh : HasUnit (dropLit F l) (add (flip l) A)
-      · obtain ⟨j,jf,z,lz⟩ := follow drop_sub unit f b bal sh
+      · obtain ⟨j,jf,z,lz,_⟩ := follow drop_sub unit f b bal sh
         have js : dropLit (dropLit F l) j ⊆ H := List.Subset.trans (List.Subset.trans drop_sub drop_sub) sub
         by_cases hit : ∃ X ∈ F, X (flip j)
         · obtain ⟨X,x,a⟩ := hit

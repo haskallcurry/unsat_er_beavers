@@ -1,4 +1,5 @@
-import Beavers.Incidence
+import Beavers.FourSeven
+import Beavers.SevenUpper
 
 namespace Beavers.Small
 
@@ -6,14 +7,21 @@ def cubeCost (n m : Nat) :=
   if m+4 < 2^n then 2^n-5 else if m+3 < 2^n then 2^n-4
   else if m+1 < 2^n then 2^n-3 else if m < 2^n then 2^n-2 else 2^n-1
 
-def basic (n m : Nat) := min (cap m) (cubeCost n m)
+def basic (n m : Nat) :=
+  if n = 4 ∧ m = 7 then 8 else min (if m = 7 then 9 else cap m) (cubeCost n m)
 
 theorem basic_ok (n m) : Solves n m (basic n m) := by
   intro F A L H s sub e l
   unfold basic
-  by_cases a : cap m ≤ cubeCost n m
+  split
+  · rename_i h
+    obtain ⟨rfl,rfl⟩ := h
+    exact four_seven s sub e l
+  by_cases a : (if m = 7 then 9 else cap m) ≤ cubeCost n m
   · rw [Nat.min_eq_left a]
-    exact by_clauses m s.toState sub l
+    split
+    · subst m; exact seven s.toState sub l
+    · exact by_clauses m s.toState sub l
   rw [Nat.min_eq_right (by omega)]
   apply s.pull sub
   obtain ⟨b,u⟩ := s.renumber
@@ -33,12 +41,12 @@ theorem basic_ok (n m) : Solves n m (basic n m) := by
 /-- A small table of proposed upper bounds, indexed by m within each row.
 Every entry is checked against the proof rules below. -/
 def row : Nat → List Nat
-  | 4 => [0,0,1,2,3,5,7,10,11,11,11,11,12,13,13,14,15]
-  | 5 => [0,0,1,2,3,5,7,11,15,19,21,22,23,23,23,25,25]
-  | 6 => [0,0,1,2,3,5,7,11,15,23,31,34,39,41,44,45,47]
-  | 7 => [0,0,1,2,3,5,7,11,15,23,31,47,57,63,71,74,81]
-  | 8 => [0,0,1,2,3,5,7,11,15,23,31,47,63,93,104,115,129]
-  | 9 => [0,0,1,2,3,5,7,11,15,23,31,47,63,95,127,169,188]
+  | 4 => [0,0,1,2,3,5,7,8,11,11,11,11,12,13,13,14,15]
+  | 5 => [0,0,1,2,3,5,7,9,15,19,20,20,23,23,23,25,25]
+  | 6 => [0,0,1,2,3,5,7,9,15,23,31,33,39,40,43,44,47]
+  | 7 => [0,0,1,2,3,5,7,9,15,23,31,47,55,63,71,73,80]
+  | 8 => [0,0,1,2,3,5,7,9,15,23,31,47,63,90,104,113,127]
+  | 9 => [0,0,1,2,3,5,7,9,15,23,31,47,63,95,127,169,186]
   | _ => []
 
 def profile (n m : Nat) := (row n)[m]?.getD (basic n m)

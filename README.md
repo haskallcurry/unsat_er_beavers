@@ -1,10 +1,10 @@
 # Extended resolution beavers
 
-**B(n, m)** is the largest minimum extended resolution (ER) refutation cost among unsatisfiable CNFs with at most **n variables** and **m clauses**. This Lean 4 project proves exact values for every budget with **n ≤ 3** or **m ≤ 6**, as well as several general bounds.
+**B(n, m)** is the largest minimum extended resolution (ER) refutation cost among unsatisfiable CNFs with at most **n variables** and **m clauses**. This Lean 4 project proves exact values for every budget with **n ≤ 4** or **m ≤ 7**, as well as several general bounds.
 
 ## Small beavers
 
-A single number is exact. A range gives inclusive lower and upper bounds. For example, **B(4, 6) = 7** and **9 ≤ B(5, 7) ≤ 11**.
+A single number is exact. A range gives inclusive lower and upper bounds. The seven-clause row shows how the maximum rises from **6** to **8** to **9** as the variable budget grows.
 
 **m** = clause budget (rows), **n** = variable budget (columns). A blank cell repeats an earlier budget under the convention $m>2^n$, $n\ge m$, or $m\ge4$ and $n\ge m-1$.
 
@@ -15,16 +15,16 @@ A single number is exact. A range gives inclusive lower and upper bounds. For ex
 | 4 |  | 3 |  |  |  |  |  |  |  |  |
 | 5 |  |  | 5 |  |  |  |  |  |  |  |
 | 6 |  |  | 5 | 7 |  |  |  |  |  |  |
-| 7 |  |  | 6 | 7–10 | 9–11 |  |  |  |  |  |
+| 7 |  |  | 6 | 8 | 9 |  |  |  |  |  |
 | 8 |  |  | 7 | 11 | 11–15 | 11–15 |  |  |  |  |
 | 9 |  |  |  | 11 | 12–19 | 12–23 | 13–23 |  |  |  |
-| 10 |  |  |  | 11 | 13–21 | 13–31 | 13–31 | 15–31 |  |  |
-| 11 |  |  |  | 11 | 14–22 | 14–34 | 14–47 | 15–47 | 17–47 |  |
-| 12 |  |  |  | 12 | 15–23 | 15–39 | 15–57 | 16–63 | 17–63 | 19–63 |
-| 13 |  |  |  | 13 | 16–23 | 16–41 | 16–63 | 17–93 | 18–95 | 19–95 |
-| 14 |  |  |  | 13 | 17–23 | 17–44 | 17–71 | 18–104 | 19–127 | 20–127 |
-| 15 |  |  |  | 14 | 18–25 | 18–45 | 18–74 | 19–115 | 20–169 | 21–191 |
-| 16 |  |  |  | 15 | 19–25 | 19–47 | 19–81 | 20–129 | 21–188 | 22–255 |
+| 10 |  |  |  | 11 | 13–20 | 13–31 | 13–31 | 15–31 |  |  |
+| 11 |  |  |  | 11 | 14–20 | 14–33 | 14–47 | 15–47 | 17–47 |  |
+| 12 |  |  |  | 12 | 15–23 | 15–39 | 15–55 | 16–63 | 17–63 | 19–63 |
+| 13 |  |  |  | 13 | 16–23 | 16–40 | 16–63 | 17–90 | 18–95 | 19–95 |
+| 14 |  |  |  | 13 | 17–23 | 17–43 | 17–71 | 18–104 | 19–127 | 20–127 |
+| 15 |  |  |  | 14 | 18–25 | 18–44 | 18–73 | 19–113 | 20–169 | 21–191 |
+| 16 |  |  |  | 15 | 19–25 | 19–47 | 19–80 | 20–127 | 21–186 | 22–255 |
 
 The table comes from `lake exe bounds --table`. [Beavers.bounds](Beavers/Bounds.lean) proves that the two computed endpoints enclose B for all inputs.
 
@@ -47,7 +47,7 @@ open Beavers
 
 example : B 4 6 = 7 := exact_of_bounds (by decide)
 example : B 4 8 = 11 := exact_of_bounds (by decide)
-example : 9 ≤ B 5 7 ∧ B 5 7 ≤ 11 := bounds 5 7
+example : B 5 7 = 9 := B_seven (by decide)
 example (n : Nat) (h : 3 ≤ n) : B n (2^n - 3) = 2^n - 3 :=
   B_minus_three h
 ```
@@ -80,6 +80,8 @@ The clause bound has initial values $T(0),\ldots,T(4)=0,0,1,2,3$ and recurrence 
 | $n=3$ | $5$ if $m=5$, otherwise $\min(m,8)-1$ | `B_three` |
 | $n\ge3$, $m=5$ | $5$ | `B_five` |
 | $n\ge4$, $m=6$ | $7$ | `B_six` |
+| $n\ge5$, $m=7$ | $9$ | `B_seven` |
+| $n=4$, all $m$ | `fourValue m` (see column 4) | `B_four` |
 | $n=4$, $8\le m\le11$ | $11$ | `B_four_plateau` |
 | $m+2\ge2^n$ | $\min(m,2^n)-1$ | `B_near` |
 | $n\ge3$, $m=2^n-3$ | $2^n-3$ | `B_minus_three` |
@@ -91,6 +93,12 @@ The clause bound has initial values $T(0),\ldots,T(4)=0,0,1,2,3$ and recurrence 
 Take the three implications $x\to y$, $y\to z$, $z\to x$ and the clauses $x\lor y\lor z$ and $\neg x\lor\neg y\lor\neg z$. The implications force equality, and the two wide clauses exclude both constant assignments.
 
 On a directed cycle of $d\ge1$ variables, this construction has $d+2$ clauses and minimum ER cost **exactly $2d-1$**. Resolving around the cycle reduces each wide clause to a unit in $d-1$ steps. One final resolution closes the proof. For the lower bound, every introduction is satisfied by both constant assignments. Each resolution can remove at most one variable from the literals common to all positive clauses or to all negative clauses. Only the empty clause can make progress on both sides at once. See [Polarity.lean](Beavers/Polarity.lean) and [Cycle.lean](Beavers/Cycle.lean).
+
+### Seven clauses
+
+[SevenUpper.lean](Beavers/SevenUpper.lean) proves a uniform upper bound of nine steps. The five-variable cycle attains it. One useful case is when each variable occurs twice in each sign. Splitting on one variable deletes two input clauses per branch. Another variable then has at most one occurrence of one sign, and [Degree.lean](Beavers/Degree.lean) shows that the remaining five clauses cost at most four steps on each side.
+
+With four variables the answer drops to **eight**. [FourSeven.lean](Beavers/FourSeven.lean) counts each occurrence in a binary clause with weight three, and other occurrences with weight two. After ruling out units, seven clauses contribute at least 42. A variable contributing more than ten would give an eight-step refutation by splitting or [eliminating it](Beavers/Eliminate.lean). Four variables can contribute only 40 without such a shortcut. [Seven.lean](Beavers/Seven.lean) certifies a matching lower bound with the method below.
 
 ### Why eight clauses can take eleven steps
 
@@ -104,6 +112,8 @@ The eight clauses in [Eight.lean](Beavers/Eight.lean) each exclude one of the fo
 These eight edges partition the four-dimensional cube. Pick one assignment from each edge. Each input clause excludes at most one of the eight selected assignments. [Overhead.lean](Beavers/Overhead.lean) shows that any ER proof costing less than $8+3$ would yield an ordinary resolution proof at least as short. The key is that the last indispensable introduction must contribute all three of its defining clauses.
 
 For ordinary resolution, [Certificate.lean](Beavers/Certificate.lean) checks every possible prefix of three resolutions. After each prefix, there is still a choice of eight assignments with the same property for all available clauses. This forces at least seven more steps. [Tight.lean](Beavers/Tight.lean) rules out equality using clause weights checked by [Rank.lean](Beavers/Rank.lean). Seven steps would leave no room for reuse, and the empty clause has weight greater than the combined weight of eight inputs. This gives $3+8=11$ steps. The upper bound at eleven clauses then settles all four budgets from eight through eleven.
+
+The data in Seven.lean and Eight.lean can be regenerated with `python3 tools/certificates.py` (Python 3.10+). The script groups prefixes that share witnesses and computes the weights by minimizing the number of decision-tree leaves on each face. Lean checks the certificates in the kernel. Building the project requires only Lean and Lake.
 
 ### Other proof ideas
 
