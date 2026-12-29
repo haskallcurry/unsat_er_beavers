@@ -93,11 +93,17 @@ def lower (n m : Nat) : Nat :=
     ((List.range (n+1)).map fun v => max (cycleBound n m v) (twinBound n m v)).foldr max (initialBound n m)
   else 0
 
+theorem B_deficiency_three {n} (dim : 4 ≤ n) : B n (n+3) ≤ 4*n-7 := by
+  apply (B_spec n (n+3)).2
+  intro F e
+  simpa using (e.core.three (by simpa) (by simp [e.size])).finish
+
 def upper (n m : Nat) :=
   if feasible n m then
     if m = n+1 then n else if m = n+2 then 2*n-1
     else if n ≤ Small.tableVariables ∧ m ≤ Small.tableClauses then
       (Small.CoreStep.row n).exactSize m
+    else if 4 ≤ n ∧ m = n+3 then 4*n-7
     else min (deficiencyCost n m) (Budget.upper n m)
   else 0
 
@@ -128,7 +134,10 @@ theorem bounds (n m) : lower n m ≤ B n m ∧ B n m ≤ upper n m := by
           apply (B_spec n m).2
           intro F e
           exact (Small.CoreStep.upper hn hm e.core List.length_range e.size).finish
-        · exact Nat.le_min.mpr ⟨B_deficiency n m,Nat.le_trans (B_le_budget n m) (Budget.bounds n m).2⟩
+        · split
+          · rename_i h
+            rw [h.2]; exact B_deficiency_three h.1
+          exact Nat.le_min.mpr ⟨B_deficiency n m,Nat.le_trans (B_le_budget n m) (Budget.bounds n m).2⟩
   · simp [lower,upper,ok,B_empty ok]
 
 theorem exact_of_bounds {n m a : Nat} (h : lower n m = a ∧ upper n m = a) : B n m = a := by

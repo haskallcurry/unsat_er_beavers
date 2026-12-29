@@ -1,5 +1,6 @@
 import Beavers.Number
 import Beavers.CoreStep
+import Beavers.Three
 import Beavers.FiveTenUpper
 
 /-! Proposed costs for exact minimal problems and for their subproblems.
@@ -18,18 +19,19 @@ def row : Nat → Row
               [0,0,1,2,3,5,7,9,11,13,20,25,32,41,48,53,61]
   | 8 => pair [0,0,0,0,0,0,0,0,0,8,15,21,32,44,53,67,83]
               [0,0,1,2,3,5,7,9,11,13,20,25,32,44,53,67,83]
-  | 9 => pair [0,0,0,0,0,0,0,0,0,0,9,17,31,37,54,77,89]
+  | 9 => pair [0,0,0,0,0,0,0,0,0,0,9,17,29,37,54,77,89]
               [0,0,1,2,3,5,7,9,11,13,20,25,32,44,54,77,89]
-  | 10 => pair [0,0,0,0,0,0,0,0,0,0,0,10,19,35,49,69,92]
+  | 10 => pair [0,0,0,0,0,0,0,0,0,0,0,10,19,33,47,67,92]
               [0,0,1,2,3,5,7,9,11,13,20,25,32,44,54,77,92]
-  | 11 => pair [0,0,0,0,0,0,0,0,0,0,0,0,11,21,39,56,85]
+  | 11 => pair [0,0,0,0,0,0,0,0,0,0,0,0,11,21,37,54,81]
               [0,0,1,2,3,5,7,9,11,13,20,25,32,44,54,77,92]
-  | 12 => pair [0,0,0,0,0,0,0,0,0,0,0,0,0,12,23,43,71]
+  | 12 => pair [0,0,0,0,0,0,0,0,0,0,0,0,0,12,23,41,67]
               [0,0,1,2,3,5,7,9,11,13,20,25,32,44,54,77,92]
   | n => ⟨profile n,profile n⟩
 
 def Claim (n m k : Nat) :=
   m ≤ n ∨ (m = n+1 ∧ n ≤ k) ∨ (m = n+2 ∧ 2*n-1 ≤ k) ∨
+  (4 ≤ n ∧ m = n+3 ∧ 4*n-7 ≤ k) ∨
   (n = 5 ∧ m = 8 ∧ 10 ≤ k) ∨ (n = 5 ∧ m = 10 ∧ 15 ≤ k) ∨
   profile n m ≤ k ∨
   (m ≤ n+n+1 ∧ deficiencyCost n m ≤ k) ∨
@@ -61,10 +63,11 @@ theorem sound {n m} (hn : n ≤ tableVariables) (hm : m ≤ tableClauses) : Soun
     have tight (i) (hi : i ≤ m) : CoreCost n i ((row n).exactSize i) := by
       intro F A L s dim len
       rcases (valid hn (Nat.le_trans hi hm)).1 with t | ⟨a,t⟩ | ⟨a,t⟩ |
-          ⟨rfl,rfl,t⟩ | ⟨rfl,rfl,t⟩ | t | ⟨limit,t⟩ | step
+          ⟨dim3,len3,t⟩ | ⟨rfl,rfl,t⟩ | ⟨rfl,rfl,t⟩ | t | ⟨limit,t⟩ | step
       · have := s.tarsi; omega
       · exact (s.one (by omega)).mono (by omega)
       · exact (s.two (by omega)).mono (by omega)
+      · exact (s.three (by omega) (by omega)).mono (by omega)
       · exact (five_eight_ten s dim len).mono t
       · exact (five_ten_fifteen s dim len).mono t
       · exact (profile_ok n i s.toProblem (List.Subset.refl _) dim (by omega)).mono t

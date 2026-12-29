@@ -92,12 +92,14 @@ private theorem less_room {F G l L} (a : l.1 ∈ L)
       exact Nat.add_lt_add_of_lt_of_le strict (le _)
     · exact Nat.add_lt_add_of_le_of_lt (noMore i) (ih a)
 
-theorem Core.saturate {F A L} (s : Core F A L) :
-    ∃ G, Core G A L ∧ Saturated G A L ∧ G.length = F.length ∧ Strengthens F G := by
+/-- Saturation preserves all existing literal occurrences. -/
+theorem Core.saturate_freq {F A L} (s : Core F A L) :
+    ∃ G, Core G A L ∧ Saturated G A L ∧ G.length = F.length ∧ Strengthens F G ∧
+      ∀ l, freq F l ≤ freq G l := by
   induction F using (measure (fun X => room X L)).wf.induction with
   | h F ih =>
     by_cases sat : Saturated F A L
-    · exact ⟨F,s,sat,rfl,fun C c => ⟨C,c,fun _ p => p⟩⟩
+    · exact ⟨F,s,sat,rfl,(fun C c => ⟨C,c,fun _ p => p⟩),fun _ => Nat.le_refl _⟩
     obtain ⟨l,a,G,g,b,lt⟩ : ∃ l : Lit, l.1 ∈ L ∧ ∃ G : CNF, G ⊆ dropLit F l ∧
         State G (add (flip l) A) ∧ G.length < (dropLit F l).length :=
       byContradiction fun no => sat (fun l a G g b => Nat.le_of_not_gt fun lt =>
@@ -147,11 +149,16 @@ theorem Core.saturate {F A L} (s : Core F A L) :
       intro i r
       obtain ⟨C,m,j,p⟩ := s.active i r
       exact ⟨_,List.mem_map_of_mem m,j,stays G l C _ p⟩
-    obtain ⟨J,t,y,e,w⟩ := ih T (less_room a (more c n u)) core
-    refine ⟨J,t,y,e.trans len,?_⟩
+    obtain ⟨J,t,y,e,w,freqLe⟩ := ih T (less_room a (more c n u)) core
+    refine ⟨J,t,y,e.trans len,?_,fun j => Nat.le_trans (counts F G l j) (freqLe j)⟩
     intro E m
     obtain ⟨C,c,p⟩ := w E m
     obtain ⟨D,d,q⟩ := h C c
     exact ⟨D,d,fun j r => p _ (q _ r)⟩
+
+theorem Core.saturate {F A L} (s : Core F A L) :
+    ∃ G, Core G A L ∧ Saturated G A L ∧ G.length = F.length ∧ Strengthens F G := by
+  obtain ⟨G,g,t,e,w,_⟩ := s.saturate_freq
+  exact ⟨G,g,t,e,w⟩
 
 end Beavers.Small

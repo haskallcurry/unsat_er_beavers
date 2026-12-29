@@ -20,11 +20,11 @@ Every entry is verified in Lean. A single number is exact. A range gives inclusi
 | 9 |  |  |  | 11 | 13 | 13 | 13 | 8 |  |  |  |  |
 | 10 |  |  |  | 11 | 15 | 15–20 | 15–18 | 15 | 9 |  |  |  |
 | 11 |  |  |  | 11 | 15–20 | 16–23 | 17–25 | 16–21 | 17 | 10 |  |  |
-| 12 |  |  |  | 12 | 15–23 | 17–27 | 17–32 | 21–32 | 17–31 | 19 | 11 |  |
-| 13 |  |  |  | 13 | 16–23 | 18–32 | 18–41 | 21–44 | 23–37 | 19–35 | 21 | 12 |
-| 14 |  |  |  | 13 | 17–23 | 19–37 | 19–48 | 21–53 | 23–54 | 27–49 | 21–39 | 23 |
-| 15 |  |  |  | 14 | 18–25 | 20–41 | 20–53 | 21–67 | 24–77 | 27–69 | 29–56 | 23–43 |
-| 16 |  |  |  | 15 | 19–25 | 21–47 | 21–61 | 22–83 | 25–89 | 27–92 | 29–85 | 33–71 |
+| 12 |  |  |  | 12 | 15–23 | 17–27 | 17–32 | 21–32 | 17–29 | 19 | 11 |  |
+| 13 |  |  |  | 13 | 16–23 | 18–32 | 18–41 | 21–44 | 23–37 | 19–33 | 21 | 12 |
+| 14 |  |  |  | 13 | 17–23 | 19–37 | 19–48 | 21–53 | 23–54 | 27–47 | 21–37 | 23 |
+| 15 |  |  |  | 14 | 18–25 | 20–41 | 20–53 | 21–67 | 24–77 | 27–67 | 29–54 | 23–41 |
+| 16 |  |  |  | 15 | 19–25 | 21–47 | 21–61 | 22–83 | 25–89 | 27–92 | 29–81 | 33–67 |
 
 The command `lake exe bounds --table` prints this table. [Beavers.bounds](Beavers/Bounds.lean) proves that the endpoints enclose B, and [feasible_iff](Beavers/Number.lean) proves the blank-cell rule. The certificate checks run in the Lean kernel.
 
@@ -59,7 +59,7 @@ example : B 5 10 = 15 := B_five_ten
 example : B 5 10 ≤ B 5 11 := B_mono_clauses (by decide) (by decide)
 example (n : Nat) : B n 9 ≤ 13 := B_nine_upper n
 example : 33 ≤ B 12 16 := B_twin_cycle (n := 12) (by decide)
-example : B 20 23 ≤ 75 := B_linear (k := 2) (by decide) (by decide)
+example : B 20 23 ≤ 73 := B_deficiency_three (by decide)
 example : ¬ ∃ F, Eligible 4 17 F := by rw [← feasible_iff]; decide
 example (n : Nat) (h : 3 ≤ n) : B n (2^n - 3) = 2^n - 3 :=
   B_minus_three h
@@ -92,7 +92,11 @@ $$
 B(n,m)\le 2^k(n+1-k)-1.
 $$
 
-For example, $B(n,n+3)\le4n-5$ for $n\ge2$. For $n\ge4$, [two disjoint cycles](Beavers/TwinCycle.lean) give a lower bound as well.
+For $n\ge4$, [B_deficiency_three](Beavers/Three.lean) saves two more steps when $m=n+3$. The [two-cycle construction](Beavers/TwinCycle.lean) gives a lower bound for $m=n+4$.
+
+$$
+2n-1 \le B(n,n+3) \le 4n-7,
+$$
 
 $$
 2n+2\lfloor n/2\rfloor-3 \le B(n,n+4) \le 8n-17.
@@ -129,6 +133,12 @@ The CLI also uses these bounds beyond the table.
 In the saturated formula, splitting a variable of minimum degree leaves every other variable active on both sides. Both restrictions are minimally unsatisfiable, so Tarsi’s lemma bounds the frequency of either sign by $m-n$. If a sign occurs only once, [Singular.lean](Beavers/Singular.lean) eliminates the variable for at most $m-n$ resolutions, reducing both dimensions by one. Otherwise each branch loses at least two clauses, reducing the deficiency by at least one. Induction gives the linear bound above. At $k=n$ a full decision tree suffices.
 
 This gives $n$ steps for $m=n+1$ and $2n-1$ for $m=n+2$. [Core.lean](Beavers/Core.lean) shows that a refutation using r resolutions has an unsatisfiable input core of size at most r+1. Minimality therefore gives the lower bound $m-1$. The cycle below gives the stronger lower bound for $m=n+2$.
+
+### Saving two steps when $m=n+3$
+
+[HardTwo.lean](Beavers/HardTwo.lean) shows that a formula on $d$ variables with $d+2$ clauses needs fewer than $2d-1$ steps if any literal occurs a number of times other than two. To see the consequence, consider a saturated formula with $n+3$ clauses where each sign occurs twice. Splitting any variable leaves $n+1$ clauses on $n-1$ variables on each side. Each deleted clause contains another literal, which now occurs at most once. Each side therefore costs at most $2n-4$. One final resolution gives $4n-7$.
+
+[Three.lean](Beavers/Three.lean) handles the remaining cases. A variable of degree at most three costs at most two steps to eliminate. When all degrees are at least four and some literal occurs at least three times, [MaxSplit.lean](Beavers/MaxSplit.lean) gives at most $3n-3$ steps by splitting on a most frequent literal. The key [counting lemma](Beavers/Expansion.lean) says that any nonempty set of $t$ variables touches at least $t+2$ clauses. At equality the projection onto those variables is minimally unsatisfiable. This controls how many variables a split can lose.
 
 ### Why five clauses can take five steps
 

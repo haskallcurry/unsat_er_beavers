@@ -54,6 +54,8 @@ def estimate_core(n, m, rows, caps, fallback):
                default=0)
     k = min(m-n-1, n)
     linear = 2**k * (n+1-k) - 1
+    if m == n + 3:
+        linear -= 2
     return min(fallback, linear, max(small, collapse, singular, regular, balanced, binary, wide))
 
 
