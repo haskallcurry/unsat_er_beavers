@@ -18,13 +18,13 @@ Every entry is verified in Lean. A single number is exact. A range gives inclusi
 | 7 |  |  | 6 | 8 | 9 | 6 |  |  |  |  |  |  |
 | 8 |  |  | 7 | 11 | 10 | 11 | 7 |  |  |  |  |  |
 | 9 |  |  |  | 11 | 13 | 13 | 13 | 8 |  |  |  |  |
-| 10 |  |  |  | 11 | 15–19 | 14–20 | 14–21 | 15 | 9 |  |  |  |
+| 10 |  |  |  | 11 | 15 | 14–20 | 14–21 | 15 | 9 |  |  |  |
 | 11 |  |  |  | 11 | 14–20 | 16–25 | 15–25 | 15–25 | 17 | 10 |  |  |
-| 12 |  |  |  | 12 | 15–23 | 17–32 | 17–32 | 16–35 | 17–31 | 19 | 11 |  |
+| 12 |  |  |  | 12 | 15–23 | 17–28 | 17–32 | 16–35 | 17–31 | 19 | 11 |  |
 | 13 |  |  |  | 13 | 16–23 | 18–33 | 18–41 | 18–47 | 18–45 | 19–35 | 21 | 12 |
-| 14 |  |  |  | 13 | 17–23 | 19–40 | 19–53 | 19–54 | 19–61 | 20–53 | 21–39 | 23 |
-| 15 |  |  |  | 14 | 18–25 | 20–43 | 20–58 | 20–68 | 20–83 | 21–77 | 22–65 | 23–43 |
-| 16 |  |  |  | 15 | 19–25 | 21–47 | 21–66 | 21–87 | 21–95 | 22–107 | 23–93 | 24–75 |
+| 14 |  |  |  | 13 | 17–23 | 19–37 | 19–51 | 19–54 | 19–61 | 20–53 | 21–39 | 23 |
+| 15 |  |  |  | 14 | 18–25 | 20–41 | 20–55 | 20–68 | 20–83 | 21–77 | 22–65 | 23–43 |
+| 16 |  |  |  | 15 | 19–25 | 21–47 | 21–63 | 21–84 | 21–95 | 22–107 | 23–93 | 24–75 |
 
 The command `lake exe bounds --table` prints this table. [Beavers.bounds](Beavers/Bounds.lean) proves that the endpoints enclose B, and [feasible_iff](Beavers/Number.lean) proves the blank-cell rule. The certificate checks run in the Lean kernel.
 
@@ -55,6 +55,7 @@ example : B 6 7 = 6 := B_one 6
 example : B 5 8 = 10 := B_five_eight
 example : B 5 9 = 13 := B_five_nine
 example : B 6 9 = 13 := B_six_nine
+example : B 5 10 = 15 := B_five_ten
 example (n : Nat) : B n 9 ≤ 13 := B_nine_upper n
 example : B 20 23 ≤ 75 := B_linear (k := 2) (by decide) (by decide)
 example : ¬ ∃ F, Eligible 4 17 F := by rw [← feasible_iff]; decide
@@ -101,6 +102,7 @@ For example, $B(n,n+3)\le4n-5$ for $n\ge2$, and $B(n,n+4)\le8n-17$ for $n\ge3$. 
 | $n=4$, $8\le m\le11$ | $11$ | `B_four_plateau` |
 | $n=5$, $m=8$ | $10$ | `B_five_eight` |
 | $5\le n\le7$, $m=9$ | $13$ | `B_nine_plateau` |
+| $n=5$, $m=10$ | $15$ | `B_five_ten` |
 | $m+2\ge2^n$ | $m-1$ | `B_near` |
 | $n\ge3$, $m=2^n-3$ | $2^n-3$ | `B_minus_three` |
 | $n\ge4$, $m=2^n-4$ | $2^n-4$ | `B_minus_four` |
@@ -177,7 +179,7 @@ Here all four-step prefixes already admit nine-point certificates. The [same pai
 
 With a binary clause, [CoverSixSymmetry.lean](Beavers/CoverSixSymmetry.lean) reduces the initial triples to 41 patterns. The search tracks which clauses can cover an uncovered assignment and which can supply a missing literal. [CoverSixReserve.lean](Beavers/CoverSixReserve.lean) counts how many clauses are needed when these sets of candidates are disjoint. If only one slot remains, all requirements outside those sets must be met by the same clause. [CoverSixSound.lean](Beavers/CoverSixSound.lean) verifies the search, and [CoverTree.lean](Beavers/CoverTree.lean) checks the proofs, allowing later trees to reuse earlier results. Run `python3 tools/cover6.py` to regenerate the hints.
 
-### Ten clauses requiring at least fifteen steps
+### Ten clauses on five variables take at most fifteen steps
 
 The [five-variable example](Beavers/FiveTen.lean) excludes these faces, again in order $x_4,\ldots,x_0$.
 
@@ -191,6 +193,10 @@ For ordinary resolution, [FiveTenOrdinary.lean](Beavers/FiveTenOrdinary.lean) gr
 [GateReuse.lean](Beavers/GateReuse.lean) handles introductions. A proof costing at most 14 steps with an indispensable last gate has to use all ten input clauses and the gate’s three defining clauses. That leaves at most 13 resolutions, so tracing back from the empty clause can merge at most one pair of requests for the same line. [Reuse.lean](Beavers/Reuse.lean) lets us charge for deriving this shared line once and make it free in the rest of the proof.
 
 [BlockWeight.lean](Beavers/BlockWeight.lean) groups private assignments by the unique input clause they falsify. Each group contributes one to the cost of deriving the shared line if it contains a point falsifying that line, and one to the remaining cost if it contains a point satisfying it. A split group therefore gives a total of at least eleven. When no group splits, the proof checks two special pairs of groups. At least one pair stays entirely on one side and contributes an extra unit there. In either case the total exceeds the ten units available from the inputs.
+
+The matching [upper bound](Beavers/FiveTenUpper.lean) starts with a saturated formula. [TenDegree.lean](Beavers/TenDegree.lean) rules out units and signs occurring only once in any counterexample. [TenBinary.lean](Beavers/TenBinary.lean) rules out binary clauses using a counting argument. When a literal occurs in a unique clause of width $w$ on $n$ active variables, its opposite occurs at most $2^{n-w}$ times. To see why, flip the pivot in a private assignment of each opposite clause. The resulting assignments are distinct and must all falsify the unique clause. [SingularWidth.lean](Beavers/SingularWidth.lean) proves this bound.
+
+Once every clause has width at least three, each variable can occur at most six times in a counterexample. Counting occurrences gives $3\cdot10 \le 6\cdot5$ with equality, so every clause has width three. [CoverTernaryProof.lean](Beavers/CoverTernaryProof.lean) normalizes one clause to `000**` and verifies the remaining search. Lean checks all 131 resulting tree certificates. Run `python3 tools/ternary.py` to regenerate the hints.
 
 ### Other proof ideas
 

@@ -192,7 +192,7 @@ namespace Verified
 variable {g : Grid} {cost} (r : Verified g cost) {T : List Nat} (h : Target g.d T)
 include r h
 
-private theorem exhaustive {L : List Nat} {n opts stream B F A}
+theorem exhaustive {L : List Nat} {n opts stream B F A}
     (sup : ∀ c ∈ T, Supplied g.d B F A c)
     (len : L.length + n + 1 = T.length) (sub : L ⊆ T) (nd : L.Nodup)
     (active : ∀ c ∈ T, c ∉ L → opts.testBit (g.slot c))

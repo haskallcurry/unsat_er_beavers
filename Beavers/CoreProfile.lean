@@ -1,6 +1,6 @@
 import Beavers.Number
 import Beavers.CoreStep
-import Beavers.Profile
+import Beavers.FiveTenUpper
 
 /-! Proposed costs for exact minimal problems and for their subproblems.
 The rows are checked in increasing order of dimension. -/
@@ -10,14 +10,14 @@ private def pair (r p : List Nat) : Row :=
   ⟨fun i => r[i]?.getD 0,fun i => p[i]?.getD 0⟩
 
 def row : Nat → Row
-  | 5 => pair [0,0,0,0,0,0,5,9,10,13,19,20,23,23,23,25,25]
-              [0,0,1,2,3,5,7,9,11,13,19,20,23,23,23,25,25]
-  | 6 => pair [0,0,0,0,0,0,0,6,11,13,20,25,32,33,40,43,47]
-              [0,0,1,2,3,5,7,9,11,13,20,25,32,33,40,43,47]
-  | 7 => pair [0,0,0,0,0,0,0,0,7,13,21,25,32,41,53,58,66]
-              [0,0,1,2,3,5,7,9,11,13,21,25,32,41,53,58,66]
-  | 8 => pair [0,0,0,0,0,0,0,0,0,8,15,25,35,47,54,68,87]
-              [0,0,1,2,3,5,7,9,11,13,21,25,35,47,54,68,87]
+  | 5 => pair [0,0,0,0,0,0,5,9,10,13,15,20,23,23,23,25,25]
+              [0,0,1,2,3,5,7,9,11,13,15,20,23,23,23,25,25]
+  | 6 => pair [0,0,0,0,0,0,0,6,11,13,20,25,28,33,37,41,47]
+              [0,0,1,2,3,5,7,9,11,13,20,25,28,33,37,41,47]
+  | 7 => pair [0,0,0,0,0,0,0,0,7,13,21,25,32,41,51,55,63]
+              [0,0,1,2,3,5,7,9,11,13,21,25,32,41,51,55,63]
+  | 8 => pair [0,0,0,0,0,0,0,0,0,8,15,25,35,47,54,68,84]
+              [0,0,1,2,3,5,7,9,11,13,21,25,35,47,54,68,84]
   | 9 => pair [0,0,0,0,0,0,0,0,0,0,9,17,31,45,61,83,95]
               [0,0,1,2,3,5,7,9,11,13,21,25,35,47,61,83,95]
   | 10 => pair [0,0,0,0,0,0,0,0,0,0,0,10,19,35,53,77,107]
@@ -30,7 +30,8 @@ def row : Nat → Row
 
 def Claim (n m k : Nat) :=
   m ≤ n ∨ (m = n+1 ∧ n ≤ k) ∨ (m = n+2 ∧ 2*n-1 ≤ k) ∨
-  (n = 5 ∧ m = 8 ∧ 10 ≤ k) ∨ profile n m ≤ k ∨
+  (n = 5 ∧ m = 8 ∧ 10 ≤ k) ∨ (n = 5 ∧ m = 10 ∧ 15 ≤ k) ∨
+  profile n m ≤ k ∨
   (m ≤ n+n+1 ∧ deficiencyCost n m ≤ k) ∨
   Check n m k (row (n-1)) (row (n-2))
 
@@ -59,11 +60,13 @@ theorem sound {n m} (hn : n ≤ tableVariables) (hm : m ≤ tableClauses) : Soun
   | ind n ih =>
     have tight (i) (hi : i ≤ m) : CoreCost n i ((row n).exactSize i) := by
       intro F A L s dim len
-      rcases (valid hn (Nat.le_trans hi hm)).1 with t | ⟨a,t⟩ | ⟨a,t⟩ | ⟨rfl,rfl,t⟩ | t | ⟨limit,t⟩ | step
+      rcases (valid hn (Nat.le_trans hi hm)).1 with t | ⟨a,t⟩ | ⟨a,t⟩ |
+          ⟨rfl,rfl,t⟩ | ⟨rfl,rfl,t⟩ | t | ⟨limit,t⟩ | step
       · have := s.tarsi; omega
       · exact (s.one (by omega)).mono (by omega)
       · exact (s.two (by omega)).mono (by omega)
       · exact (five_eight_ten s dim len).mono t
+      · exact (five_ten_fifteen s dim len).mono t
       · exact (profile_ok n i s.toProblem (List.Subset.refl _) dim (by omega)).mono t
       · apply Prove.mono _ t
         unfold deficiencyCost

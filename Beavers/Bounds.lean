@@ -155,6 +155,8 @@ theorem B_five_eight : B 5 8 = 10 := exact_of_bounds (by decide)
 
 theorem B_five_nine : B 5 9 = 13 := exact_of_bounds (by decide)
 
+theorem B_five_ten : B 5 10 = 15 := exact_of_bounds (by decide)
+
 theorem B_six_nine : B 6 9 = 13 := exact_of_bounds (by decide)
 
 theorem B_nine_upper (n) : B n 9 ≤ 13 := by

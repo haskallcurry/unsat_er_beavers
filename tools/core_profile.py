@@ -5,7 +5,7 @@ the inequalities in CoreStep. No part of the proof runs this script.
 """
 from profile import MAX_CLAUSES, MAX_VARIABLES, estimate
 
-KNOWN = {(5, 8): 10}
+KNOWN = {(5, 8): 10, (5, 10): 15}
 
 
 def estimate_core(n, m, rows, caps, fallback):
