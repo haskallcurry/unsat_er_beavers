@@ -149,6 +149,25 @@ theorem B_lower {n m} (ok : feasible n m) : m-1 ≤ B n m := by
 theorem B_upper (n m) : B n m ≤ 2^n-1 :=
   (B_spec n m).2 _ (fun _ e => complete e.bound e.unsat)
 
+/-- A linear upper bound at each fixed deficiency. Taking k = m-n-1
+gives n, 2n-1, 4n-5 and 8n-17 at deficiencies one through four. -/
+theorem B_linear {n m k} (dim : k ≤ n) (len : m ≤ n + k + 1) :
+    B n m ≤ 2^k * (n+1-k) - 1 := by
+  apply (B_spec n m).2
+  intro F e
+  simpa using (e.core.linear (k := k) (by simpa) (by simpa [e.size])).finish
+
+def deficiencyCost (n m : Nat) :=
+  let k := min (m-n-1) n
+  2^k * (n+1-k) - 1
+
+theorem B_deficiency (n m : Nat) : B n m ≤ deficiencyCost n m := by
+  unfold deficiencyCost
+  by_cases a : m-n-1 ≤ n
+  · rw [Nat.min_eq_left a]
+    exact B_linear a (by omega)
+  · simp [Nat.min_eq_right (Nat.le_of_not_ge a),B_upper]
+
 theorem B_one (n) : B n (n+1) = n := by
   have h := B_lower (n := n) (m := n+1) (by simp [feasible]; exact Nat.lt_two_pow_self)
   apply Nat.le_antisymm _ (by omega)

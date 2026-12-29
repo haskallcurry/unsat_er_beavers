@@ -56,6 +56,7 @@ example : B 5 8 = 10 := B_five_eight
 example : B 5 9 = 13 := B_five_nine
 example : B 6 9 = 13 := B_six_nine
 example (n : Nat) : B n 9 ≤ 13 := B_nine_upper n
+example : B 20 23 ≤ 75 := B_linear (k := 2) (by decide) (by decide)
 example : ¬ ∃ F, Eligible 4 17 F := by rw [← feasible_iff]; decide
 example (n : Nat) (h : 3 ≤ n) : B n (2^n - 3) = 2^n - 3 :=
   B_minus_three h
@@ -82,6 +83,14 @@ $$
 
 The clause bound has initial values $T(0),\ldots,T(4)=0,0,1,2,3$ and recurrence $T(m)=2T(m-2)+1$ for $m\ge5$.
 
+For fixed deficiency $m-n$ there is a linear upper bound. Set $k=\min(m-n-1,n)$. The theorem [B_deficiency](Beavers/Number.lean) gives
+
+$$
+B(n,m)\le 2^k(n+1-k)-1.
+$$
+
+For example, $B(n,n+3)\le4n-5$ for $n\ge2$, and $B(n,n+4)\le8n-17$ for $n\ge3$. The CLI also uses this bound beyond the table.
+
 | Hypotheses | Exact value | Lean theorem |
 | --- | --- | --- |
 | $m=n+1$ | $n$ | `B_one` |
@@ -101,7 +110,11 @@ The clause bound has initial values $T(0),\ldots,T(4)=0,0,1,2,3$ and recurrence 
 
 [Deficiency.lean](Beavers/Deficiency.lean) proves Tarsi’s lemma, $n+1\le m$, by [saturating](Beavers/Saturation.lean) the formula and splitting a variable of minimum degree. Each essential clause needs a private falsifying assignment, giving $m\le2^n$. Conversely, [Number.lean](Beavers/Number.lean) constructs an example for every size between those limits by joining two smaller minimally unsatisfiable formulas with a fresh selector. One branch uses all the previous variables.
 
-[Singular.lean](Beavers/Singular.lean) proves the upper bounds of $n$ steps for $m=n+1$ and $2n-1$ for $m=n+2$. [Core.lean](Beavers/Core.lean) shows that a refutation using r resolutions has an unsatisfiable input core of size at most r+1. Minimality therefore gives the lower bound $m-1$. The cycle below gives the stronger lower bound for $m=n+2$.
+### Why fixed deficiency gives a linear bound
+
+In the saturated formula, splitting a variable of minimum degree leaves every other variable active on both sides. Both restrictions are minimally unsatisfiable, so Tarsi’s lemma bounds the frequency of either sign by $m-n$. If a sign occurs only once, [Singular.lean](Beavers/Singular.lean) eliminates the variable for at most $m-n$ resolutions, reducing both dimensions by one. Otherwise each branch loses at least two clauses, reducing the deficiency by at least one. Induction gives the linear bound above. At $k=n$ a full decision tree suffices.
+
+This gives $n$ steps for $m=n+1$ and $2n-1$ for $m=n+2$. [Core.lean](Beavers/Core.lean) shows that a refutation using r resolutions has an unsatisfiable input core of size at most r+1. Minimality therefore gives the lower bound $m-1$. The cycle below gives the stronger lower bound for $m=n+2$.
 
 ### Why five clauses can take five steps
 

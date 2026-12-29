@@ -75,7 +75,7 @@ def lower (n m : Nat) : Nat :=
 def upper (n m : Nat) :=
   if feasible n m then
     if m = n+1 then n else if m = n+2 then 2*n-1
-    else if n ≤ 10 ∧ m ≤ 16 then (Small.CoreStep.row n).exactSize m else Budget.upper n m
+    else if n ≤ 10 ∧ m ≤ 16 then (Small.CoreStep.row n).exactSize m else min (deficiencyCost n m) (Budget.upper n m)
   else 0
 
 theorem bounds (n m) : lower n m ≤ B n m ∧ B n m ≤ upper n m := by
@@ -105,7 +105,7 @@ theorem bounds (n m) : lower n m ≤ B n m ∧ B n m ≤ upper n m := by
           apply (B_spec n m).2
           intro F e
           exact (Small.CoreStep.upper hn hm e.core List.length_range e.size).finish
-        · exact Nat.le_trans (B_le_budget n m) (Budget.bounds n m).2
+        · exact Nat.le_min.mpr ⟨B_deficiency n m,Nat.le_trans (B_le_budget n m) (Budget.bounds n m).2⟩
   · simp [lower,upper,ok,B_empty ok]
 
 theorem exact_of_bounds {n m a : Nat} (h : lower n m = a ∧ upper n m = a) : B n m = a := by
