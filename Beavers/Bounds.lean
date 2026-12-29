@@ -139,6 +139,8 @@ theorem B_four_plateau {m} (lo : 8 ≤ m) (hi : m ≤ 11) : B 4 m = 11 := by
   simp [fourValue,feasible,show 4 < m by omega,show m ≤ 16 by omega,
     show m ≠ 5 by omega,show ¬m ≤ 7 by omega,hi]
 
+theorem B_five_nine : B 5 9 = 13 := exact_of_bounds (by decide)
+
 theorem B_clauses (n m) : B n m ≤ Small.cap m :=
   Nat.le_trans (B_le_budget n m) (Budget.B_clauses n m)
 

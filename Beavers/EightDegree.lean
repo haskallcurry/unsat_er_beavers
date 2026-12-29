@@ -137,7 +137,7 @@ theorem Bad.partner {l C} (a : l.1 ∈ L) (big : freq F (flip l) = 3) (c : C ∈
 
 omit h
 
-private theorem sum_bound {L : List Nat} {f : Nat → Nat} {m}
+theorem sum_bound {L : List Nat} {f : Nat → Nat} {m}
     (b : ∀ i ∈ L, f i ≤ m) : (L.map f).sum ≤ m*L.length := by
   induction L with
   | nil => simp
@@ -146,7 +146,7 @@ private theorem sum_bound {L : List Nat} {f : Nat → Nat} {m}
     have := b i List.mem_cons_self
     rw [List.map_cons,List.sum_cons,List.length_cons,Nat.mul_succ]; omega
 
-private theorem sum_erase (f : Nat → Nat) {i : Nat} {L : List Nat} (a : i ∈ L) :
+theorem sum_erase (f : Nat → Nat) {i : Nat} {L : List Nat} (a : i ∈ L) :
     (L.map f).sum = f i + ((L.erase i).map f).sum := by
   induction L with
   | nil => contradiction
@@ -157,7 +157,7 @@ private theorem sum_erase (f : Nat → Nat) {i : Nat} {L : List Nat} (a : i ∈ 
     have := ih ((List.mem_cons.mp a).resolve_left (Ne.symm e))
     omega
 
-private theorem incidence (C F L) :
+theorem incidence (C F L) :
     (L.map (degree F)).sum + (vars C L).length ≤ (L.map (degree (C :: F))).sum := by
   induction L with
   | nil => simp [vars]
@@ -172,7 +172,7 @@ private theorem incidence (C F L) :
     rw [eq,List.map_cons,List.sum_cons,List.map_cons,List.sum_cons]
     omega
 
-private theorem wide_sum {F L} (wide : ∀ C ∈ F, 3 ≤ (vars C L).length) :
+theorem wide_sum {F L} (wide : ∀ C ∈ F, 3 ≤ (vars C L).length) :
     3*F.length ≤ (L.map (degree F)).sum := by
   induction F with
   | nil => simp

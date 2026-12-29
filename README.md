@@ -17,14 +17,14 @@ Every entry is verified in Lean. A single number is exact. A range gives inclusi
 | 6 |  |  | 5 | 7 | 5 |  |  |  |  |  |
 | 7 |  |  | 6 | 8 | 9 | 6 |  |  |  |  |
 | 8 |  |  | 7 | 11 | 10–11 | 11 | 7 |  |  |  |
-| 9 |  |  |  | 11 | 13–15 | 13–18 | 13 | 8 |  |  |
+| 9 |  |  |  | 11 | 13 | 13–18 | 13 | 8 |  |  |
 | 10 |  |  |  | 11 | 13–19 | 14–21 | 14–23 | 15 | 9 |  |
-| 11 |  |  |  | 11 | 14–20 | 15–28 | 15–31 | 15–32 | 17 | 10 |
-| 12 |  |  |  | 12 | 15–23 | 16–32 | 16–38 | 16–43 | 17–45 | 19 |
-| 13 |  |  |  | 13 | 16–23 | 17–35 | 17–49 | 17–55 | 18–57 | 19–58 |
-| 14 |  |  |  | 13 | 17–23 | 18–40 | 18–57 | 18–68 | 19–76 | 20–79 |
-| 15 |  |  |  | 14 | 18–25 | 19–43 | 19–61 | 19–83 | 20–99 | 21–103 |
-| 16 |  |  |  | 15 | 19–25 | 20–47 | 20–69 | 20–99 | 21–119 | 22–134 |
+| 11 |  |  |  | 11 | 14–20 | 15–26 | 15–31 | 15–32 | 17 | 10 |
+| 12 |  |  |  | 12 | 15–23 | 16–32 | 16–37 | 16–43 | 17–45 | 19 |
+| 13 |  |  |  | 13 | 16–23 | 17–33 | 17–47 | 17–55 | 18–57 | 19–58 |
+| 14 |  |  |  | 13 | 17–23 | 18–40 | 18–54 | 18–65 | 19–76 | 20–79 |
+| 15 |  |  |  | 14 | 18–25 | 19–43 | 19–59 | 19–81 | 20–99 | 21–103 |
+| 16 |  |  |  | 15 | 19–25 | 20–47 | 20–67 | 20–95 | 21–114 | 22–134 |
 
 The command `lake exe bounds --table` prints this table. [Beavers.bounds](Beavers/Bounds.lean) proves that the endpoints enclose B, and [feasible_iff](Beavers/Number.lean) proves the blank-cell rule. The certificate checks run in the Lean kernel.
 
@@ -52,7 +52,7 @@ open Beavers
 example : B 4 9 = 11 := exact_of_bounds (by decide)
 example : B 5 7 = 9 := B_two (by decide)
 example : B 6 7 = 6 := B_one 6
-example : 13 ≤ B 5 9 := Certificate.Nine.lower
+example : B 5 9 = 13 := B_five_nine
 example : ¬ ∃ F, Eligible 4 17 F := by rw [← feasible_iff]; decide
 example (n : Nat) (h : 3 ≤ n) : B n (2^n - 3) = 2^n - 3 :=
   B_minus_three h
@@ -87,6 +87,7 @@ The clause bound has initial values $T(0),\ldots,T(4)=0,0,1,2,3$ and recurrence 
 | $n=3$ | $5$ if $m=5$, otherwise $m-1$ | `B_three` |
 | $n=4$ | `fourValue m` (see column 4) | `B_four` |
 | $n=4$, $8\le m\le11$ | $11$ | `B_four_plateau` |
+| $n=5$, $m=9$ | $13$ | `B_five_nine` |
 | $m+2\ge2^n$ | $m-1$ | `B_near` |
 | $n\ge3$, $m=2^n-3$ | $2^n-3$ | `B_minus_three` |
 | $n\ge4$, $m=2^n-4$ | $2^n-4$ | `B_minus_four` |
@@ -140,6 +141,8 @@ The nine clauses of [NineInput.lean](Beavers/NineInput.lean) exclude these faces
 [Pairs.lean](Beavers/Pairs.lean) pairs two private assignments per clause. Each possible nonconstant pivot, including the output of one OR introduction, separates some pair. Count the pairs containing a falsifying assignment and add one if the clause is false on every selected assignment. This weight is subadditive under resolution. Each input has weight one, the gate clauses have weight zero, and the empty clause has weight ten. [Tight.lean](Beavers/Tight.lean) uses the weight to show that any ER refutation costing at most twelve would give an ordinary refutation at that cost.
 
 [Prefix.lean](Beavers/Prefix.lean) checks four ordinary resolutions. In most cases a nine-point certificate forces at least nine more steps. Where that fails, the checker considers a fifth resolution and verifies an eight-point certificate. Both cases give a total of at least thirteen. The proof permits independent resolutions to be reordered and removes tautological lines. [Nine.lean](Beavers/Nine.lean) combines the arguments.
+
+The five-variable bound is **exactly 13**. [NineUpper.lean](Beavers/NineUpper.lean) rules out a harder formula by counting literal occurrences. A key case is a split on a variable occurring three times with each sign. One side would have to be a six-clause problem requiring seven steps. [SixWidth.lean](Beavers/SixWidth.lean) shows that such a problem on four variables has at least four binaries and no ternary clauses. Only three clauses can shorten in the split, so the original formula would need a binary. [NineBinary.lean](Beavers/NineBinary.lean) shows that a binary would force two clauses of width at least four, which leaves too few occurrences to satisfy all the width constraints.
 
 The [six-variable example](Beavers/SixNine.lean) excludes these faces, now in order $x_5,\ldots,x_0$.
 

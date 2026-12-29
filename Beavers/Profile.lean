@@ -1,5 +1,5 @@
 import Beavers.Branch
-import Beavers.EightUpper
+import Beavers.NineUpper
 
 namespace Beavers.Small
 
@@ -19,7 +19,7 @@ theorem clauseCost_ok {F A L H m} (s : Problem F A L) (sub : F ⊆ H) (l : F.len
   · exact by_clauses m s.toState sub l
 
 def basic (n m : Nat) :=
-  if n = 4 ∧ m = 7 then 8 else min (clauseCost m) (cubeCost n m)
+  if n = 4 ∧ m = 7 then 8 else if n = 5 ∧ m = 9 then 13 else min (clauseCost m) (cubeCost n m)
 
 theorem basic_ok (n m) : Solves n m (basic n m) := by
   intro F A L H s sub e l
@@ -28,6 +28,10 @@ theorem basic_ok (n m) : Solves n m (basic n m) := by
   · rename_i h
     obtain ⟨rfl,rfl⟩ := h
     exact four_seven s sub e l
+  split
+  · rename_i h
+    obtain ⟨rfl,rfl⟩ := h
+    exact five_nine s sub e l
   by_cases a : (clauseCost m) ≤ cubeCost n m
   · rw [Nat.min_eq_left a]
     exact clauseCost_ok s sub l
@@ -51,11 +55,11 @@ theorem basic_ok (n m) : Solves n m (basic n m) := by
 Every entry is checked against the proof rules below. -/
 def row : Nat → List Nat
   | 4 => [0,0,1,2,3,5,7,8,11,11,11,11,12,13,13,14,15]
-  | 5 => [0,0,1,2,3,5,7,9,11,15,19,20,23,23,23,25,25]
-  | 6 => [0,0,1,2,3,5,7,9,11,18,21,28,32,35,40,43,47]
-  | 7 => [0,0,1,2,3,5,7,9,11,19,23,31,38,49,57,61,69]
-  | 8 => [0,0,1,2,3,5,7,9,11,19,24,32,43,55,68,83,99]
-  | 9 => [0,0,1,2,3,5,7,9,11,19,24,32,45,57,76,99,119]
+  | 5 => [0,0,1,2,3,5,7,9,11,13,19,20,23,23,23,25,25]
+  | 6 => [0,0,1,2,3,5,7,9,11,18,21,26,32,33,40,43,47]
+  | 7 => [0,0,1,2,3,5,7,9,11,19,23,31,37,47,54,59,67]
+  | 8 => [0,0,1,2,3,5,7,9,11,19,24,32,43,55,65,81,95]
+  | 9 => [0,0,1,2,3,5,7,9,11,19,24,32,45,57,76,99,114]
   | 10 => [0,0,1,2,3,5,7,9,11,19,24,32,45,58,79,103,134]
   | _ => []
 

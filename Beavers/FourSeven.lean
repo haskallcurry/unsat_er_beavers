@@ -256,7 +256,7 @@ private theorem mass_add (C F L i) :
     by_cases w : (vars C L).length ≤ 2 <;>
     simp [mass,freq,binaries,charge,a,b,w] <;> omega
 
-private theorem mass_row (C F L R) :
+theorem mass_row (C F L R) :
     (R.map (mass F L)).sum + (vars C R).length * charge C L ≤
     (R.map (mass (C :: F) L)).sum := by
   induction R with

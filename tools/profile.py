@@ -14,6 +14,8 @@ while len(CAP) <= MAX_CLAUSES:
 def basic(n, m):
     if (n, m) == (4, 7):
         return 8
+    if (n, m) == (5, 9):
+        return 13
     savings = sum(m + d < 2**n for d in [0, 1, 3, 4])
     return min({7: 9, 8: 11}.get(m, CAP[m]), max(0, 2**n - 1 - savings))
 
