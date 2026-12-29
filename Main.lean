@@ -12,9 +12,9 @@ def cell (n m : Nat) : String :=
   if lo == hi then toString lo else s!"{lo}–{hi}"
 
 def table : IO Unit := do
-  let vars := List.range' 1 6
-  IO.println "| m/n | 1 | 2 | 3 | 4 | 5 | 6 |"
-  IO.println "| ---: | ---: | ---: | ---: | ---: | ---: | ---: |"
+  let vars := List.range' 1 10
+  IO.println s!"| m/n | {String.intercalate " | " (vars.map toString)} |"
+  IO.println s!"| {String.intercalate " | " (List.replicate (vars.length+1) "---:")} |"
   for m in [2:17] do
     let row := String.intercalate " | " (vars.map fun n => cell n m)
     IO.println s!"| {m} | {row} |"

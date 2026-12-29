@@ -36,6 +36,9 @@ def row : Nat → List Nat
   | 4 => [0,0,1,2,3,5,7,10,11,11,11,11,12,13,13,14,15]
   | 5 => [0,0,1,2,3,5,7,11,15,19,21,22,23,23,23,25,25]
   | 6 => [0,0,1,2,3,5,7,11,15,23,31,34,39,41,44,45,47]
+  | 7 => [0,0,1,2,3,5,7,11,15,23,31,47,57,63,71,74,81]
+  | 8 => [0,0,1,2,3,5,7,11,15,23,31,47,63,93,104,115,129]
+  | 9 => [0,0,1,2,3,5,7,11,15,23,31,47,63,95,127,169,188]
   | _ => []
 
 def profile (n m : Nat) := (row n)[m]?.getD (basic n m)
@@ -51,20 +54,20 @@ def Check (n m : Nat) : Prop :=
 instance (n m) : Decidable (Check n m) := by unfold Check; infer_instance
 
 set_option maxHeartbeats 4000000 in
-theorem checked : ∀ n ∈ List.range 7, ∀ m ∈ List.range 17, Check n m := by decide +kernel
+theorem checked : ∀ n ∈ List.range 10, ∀ m ∈ List.range 17, Check n m := by decide +kernel
 
 theorem profile_ok (n m : Nat) : Solves n m (profile n m) := by
   induction n using Nat.strongRecOn generalizing m with
   | ind n ih =>
     have cert : Check n m := by
-      by_cases h : n < 7 ∧ m < 17
+      by_cases h : n < 10 ∧ m < 17
       · exact checked n (List.mem_range.mpr h.1) m (List.mem_range.mpr h.2)
       · left
         have nil : (row n)[m]? = none := by
           apply List.getElem?_eq_none
           match n with
-          | 4 | 5 | 6 => simp [row]; omega
-          | 0 | 1 | 2 | 3 | _+7 => simp [row]
+          | 4 | 5 | 6 | 7 | 8 | 9 => simp [row]; omega
+          | 0 | 1 | 2 | 3 | _+10 => simp [row]
         simp [profile,nil]
     intro F A L H s sub e len
     rcases cert with t | ⟨hn,x,y⟩
