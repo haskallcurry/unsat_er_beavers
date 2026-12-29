@@ -51,4 +51,9 @@ example (n : Nat) : B n 9 = Resolution.B n 9 := Resolution.eq_small (Or.inr (by 
 example {n F k} (e : Eligible n 9 F) : Refutes F k ↔ Resolution.Refutes F k :=
   Resolution.small_iff e (Or.inr (by decide))
 
+example {n F} (e : Eligible n 10 F) : Refutes F 14 ↔ Resolution.Refutes F 14 :=
+  Resolution.short_ten_iff e (by decide) (by decide)
+example {F k} (e : Eligible 5 10 F) : Refutes F k ↔ Resolution.Refutes F k :=
+  Resolution.ten_iff e (by decide)
+
 end Beavers

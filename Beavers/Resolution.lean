@@ -1,5 +1,5 @@
 import Beavers.Three
-import Beavers.TreeGate
+import Beavers.GateSplit
 import Beavers.ExactCycle
 
 /-! Ordinary resolution on the same minimally unsatisfiable formulas.
@@ -110,6 +110,24 @@ theorem short_iff {n m F k} (e : Eligible n m F) (h : k < m+4) :
   obtain ⟨G,r,t,d,a,l⟩ := p
   exact (TreeGate.ordinary e.toHard d a (by rw [e.size]; omega)).mono (by omega)
 
+/-- At most ten clauses allow one additional step in the comparison. -/
+theorem short_ten_iff {n m F k} (e : Eligible n m F) (sm : m ≤ 10) (h : k < m+5) :
+    Beavers.Refutes F k ↔ Refutes F k := by
+  refine ⟨fun p => ?_,Prove.finish⟩
+  obtain ⟨G,r,t,d,a,l⟩ := p
+  exact (TreeGate.through_ten e.toHard d a (by rw [e.size]; omega) (by rwa [e.size])).mono l
+
+/-- An ordinary upper bound of m+4 suffices for per-formula equality.
+For up to ten clauses an upper bound of m+5 suffices. -/
+theorem iff_of_upper {n m F k} (e : Eligible n m F)
+    (bound : B n m ≤ m+4 ∨ m ≤ 10 ∧ B n m ≤ m+5) :
+    Beavers.Refutes F k ↔ Refutes F k := by
+  by_cases le : B n m ≤ k
+  · exact ⟨fun _ => ((B_spec n m).1 F e).mono le,Prove.finish⟩
+  rcases bound with h | ⟨sm,h⟩
+  · exact short_iff e (by omega)
+  exact short_ten_iff e sm (by omega)
+
 theorem eq_of_short {n m} (h : Beavers.B n m < m+4) : Beavers.B n m = B n m := by
   refine Nat.le_antisymm (er_le n m) ((B_spec n m).2 _ fun F e => ?_)
   exact (short_iff e h).mp ((Beavers.B_spec n m).1 F e)
@@ -120,6 +138,16 @@ theorem gap {n m} (h : Beavers.B n m ≠ B n m) :
     m+4 ≤ Beavers.B n m ∧ m+5 ≤ B n m := by
   have := er_le n m
   have : m+4 ≤ Beavers.B n m := Nat.le_of_not_gt (fun t => h (eq_of_short t))
+  omega
+
+theorem gap_ten {n} (h : Beavers.B n 10 ≠ B n 10) : 15 ≤ Beavers.B n 10 ∧ 16 ≤ B n 10 := by
+  have := er_le n 10
+  have : 15 ≤ Beavers.B n 10 := by
+    apply Nat.le_of_not_gt
+    intro lt
+    apply h
+    exact Nat.le_antisymm (er_le n 10) ((B_spec n 10).2 _ fun F e =>
+      (short_ten_iff e (by decide) lt).mp ((Beavers.B_spec n 10).1 F e))
   omega
 
 end Resolution

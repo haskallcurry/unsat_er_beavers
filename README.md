@@ -40,6 +40,10 @@ $$
 
 Why does the comparison hold through nine clauses? At cost at most $m+3$, an indispensable introduction leaves just $m+2$ resolutions to combine $m$ inputs and three gate clauses. This leaves no room for reuse. [TreeGate.lean](Beavers/TreeGate.lean) eliminates the gate by expanding $z$ to $x\lor y$ and passing the resulting clause to the branch that uses $\neg z$. For nine clauses the ordinary upper bound is 13, so every possible improvement would cost at most 12 and admit this transformation.
 
+For ten clauses, [Resolution.short_ten_iff](Beavers/Resolution.lean) covers all proofs costing at most **14** steps. This proves equality for each formula in the ten-clause row except possibly in columns 6 and 7. A strict improvement there would require an ordinary minimum of at least **16** steps.
+
+The extra step permits a single shared line. If it contains no $\neg z$, derive its expansion once and reuse it. Otherwise [SharedGate.lean](Beavers/SharedGate.lean) shows how to derive the line twice, while [GateSplit.lean](Beavers/GateSplit.lean) shows how to run the rest of the proof twice. The latter first sets $z$ to false to derive $x\lor y$, expands the shared line once, and sets $z$ to true to finish. For $m\le10$ the cheaper construction fits in $m+4$ steps.
+
 ### Related work
 
 Tomáš Peitl and Stefan Szeider study ordinary resolution in [Finding the Hardest Formulas for Resolution](https://ac.tuwien.ac.at/files/tr/ac-tr-20-008.pdf) (CP 2020, TU Wien AC-TR-20-008). Their Table 2 uses exact dimensions and counts the input clauses. For a minimally unsatisfiable formula, subtract $m$ from their proof length to count the resolution steps. Here inputs are free and ER proofs can introduce variables. Their results guide the search for examples. All numerical bounds above come from proofs in this repository.
@@ -73,6 +77,8 @@ example (n m : Nat) : B n m ≤ Resolution.B n m := Resolution.er_le n m
 example (n : Nat) : B n 9 = Resolution.B n 9 := Resolution.eq_small (Or.inr (by decide))
 example {n F k} (e : Eligible n 9 F) : Refutes F k ↔ Resolution.Refutes F k :=
   Resolution.small_iff e (Or.inr (by decide))
+example {n F} (e : Eligible n 10 F) : Refutes F 14 ↔ Resolution.Refutes F 14 :=
+  Resolution.short_ten_iff e (by decide) (by decide)
 example : B 5 10 ≤ B 5 11 := B_mono_clauses (by decide) (by decide)
 example (n : Nat) : B n 9 ≤ 13 := B_nine_upper n
 example : 33 ≤ B 12 16 := B_twin_cycle (n := 12) (by decide)

@@ -29,12 +29,24 @@ def Shares (L S : CNF) : Prop :=
   ∃ R, ∀ w v, Subadditive w → Subadditive v → v R = 0 →
     w R + total v L ≤ total (fun C => max (w C) (v C)) S
 
+/-- The second weight may also charge for using the shared line.
+There are exactly two requests at the unique merge. -/
+def PaidShares (L S : CNF) : Prop :=
+  ∃ R, ∀ w v, Subadditive w → Subadditive v →
+    w R + total v L ≤ total (fun C => max (w C) (v C)) S + 2 * v R
+
 structure Trace (L S : CNF) (r : Nat) : Prop where
   bound : S.length ≤ L.length + r
   tight : S.length = L.length + r → Transfers L S
-  near : L.length + r ≤ S.length + 1 → Transfers L S ∨ Shares L S
+  paid : L.length + r ≤ S.length + 1 → Transfers L S ∨ PaidShares L S
 
 variable {L S M : CNF} {r t : Nat}
+
+theorem Trace.near (a : Trace L S r) (le : L.length + r ≤ S.length + 1) :
+    Transfers L S ∨ Shares L S := by
+  rcases a.paid le with h | ⟨R,t⟩
+  · exact Or.inl h
+  exact Or.inr ⟨R,fun w v h g z => by simpa [z] using t w v h g⟩
 
 theorem Trace.trans (a : Trace L M r) (b : Trace M S t) : Trace L S (r+t) := by
   have := a.bound
@@ -45,14 +57,14 @@ theorem Trace.trans (a : Trace L M r) (b : Trace M S t) : Trace L S (r+t) := by
   intro few
   by_cases eq : M.length = L.length + r
   · have x := a.tight eq
-    rcases b.near (by omega) with y | ⟨R,y⟩
+    rcases b.paid (by omega) with y | ⟨R,y⟩
     · exact Or.inl (both x y)
-    refine Or.inr ⟨R,fun w v h g z => ?_⟩
-    exact Nat.le_trans (Nat.add_le_add_left (x v g) _) (y w v h g z)
+    refine Or.inr ⟨R,fun w v h g => ?_⟩
+    exact Nat.le_trans (Nat.add_le_add_left (x v g) _) (y w v h g)
   have y := b.tight (by omega)
-  rcases a.near (by omega) with x | ⟨R,x⟩
+  rcases a.paid (by omega) with x | ⟨R,x⟩
   · exact Or.inl (both x y)
-  exact Or.inr ⟨R,fun w v h g z => Nat.le_trans (x w v h g z) (y _ (max_sub h g))⟩
+  exact Or.inr ⟨R,fun w v h g => Nat.le_trans (x w v h g) (Nat.add_le_add_right (y _ (max_sub h g)) _)⟩
 
 private theorem Trace.single (b : S.length ≤ L.length+r) (a : Transfers L S) :
     Trace L S r := ⟨b,fun _ => a,fun _ => Or.inl a⟩
@@ -65,17 +77,17 @@ private theorem Trace.cons (a : Trace L S 0) (C : Clause) : Trace (C :: L) (C ::
   refine ⟨by simp; omega,fun e => same (a.tight (by simpa using e)),?_⟩
   intro le
   simp only [List.length_cons] at le
-  rcases a.near (by omega) with t | ⟨R,x⟩
+  rcases a.paid (by omega) with t | ⟨R,x⟩
   · exact Or.inl (same t)
   refine Or.inr ⟨R,?_⟩
-  intro w v h g z
-  have := x w v h g z
+  intro w v h g
+  have := x w v h g
   simp only [cons_total]
   omega
 
 private theorem merge {C} (m : C ∈ S) : Trace (C :: S) S 0 := by
   refine ⟨by simp,by simp,fun _ => Or.inr ⟨C,?_⟩⟩
-  intro w v _ _ z
+  intro w v _ _
   obtain ⟨A,B,rfl⟩ := List.mem_iff_append.mp m
   have le (T : CNF) : total v T ≤ total (fun D => max (w D) (v D)) T := by
     induction T with
