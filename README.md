@@ -18,13 +18,13 @@ Every entry is verified in Lean. A single number is exact. A range gives inclusi
 | 7 |  |  | 6 | 8 | 9 | 6 |  |  |  |  |  |  |
 | 8 |  |  | 7 | 11 | 10 | 11 | 7 |  |  |  |  |  |
 | 9 |  |  |  | 11 | 13 | 13 | 13 | 8 |  |  |  |  |
-| 10 |  |  |  | 11 | 15 | 15–20 | 14–19 | 15 | 9 |  |  |  |
-| 11 |  |  |  | 11 | 15–20 | 16–23 | 16–25 | 15–23 | 17 | 10 |  |  |
-| 12 |  |  |  | 12 | 15–23 | 17–27 | 17–32 | 17–33 | 17–31 | 19 | 11 |  |
-| 13 |  |  |  | 13 | 16–23 | 18–32 | 18–41 | 18–45 | 18–39 | 19–35 | 21 | 12 |
-| 14 |  |  |  | 13 | 17–23 | 19–37 | 19–48 | 19–53 | 19–57 | 20–52 | 21–39 | 23 |
-| 15 |  |  |  | 14 | 18–25 | 20–41 | 20–53 | 20–67 | 20–79 | 21–71 | 22–61 | 23–43 |
-| 16 |  |  |  | 15 | 19–25 | 21–47 | 21–61 | 21–83 | 21–91 | 22–97 | 23–88 | 24–75 |
+| 10 |  |  |  | 11 | 15 | 15–20 | 15–18 | 15 | 9 |  |  |  |
+| 11 |  |  |  | 11 | 15–20 | 16–23 | 16–25 | 16–23 | 17 | 10 |  |  |
+| 12 |  |  |  | 12 | 15–23 | 17–27 | 17–32 | 17–32 | 17–31 | 19 | 11 |  |
+| 13 |  |  |  | 13 | 16–23 | 18–32 | 18–41 | 18–44 | 18–39 | 19–35 | 21 | 12 |
+| 14 |  |  |  | 13 | 17–23 | 19–37 | 19–48 | 19–53 | 19–56 | 20–52 | 21–39 | 23 |
+| 15 |  |  |  | 14 | 18–25 | 20–41 | 20–53 | 20–67 | 20–77 | 21–71 | 22–61 | 23–43 |
+| 16 |  |  |  | 15 | 19–25 | 21–47 | 21–61 | 21–83 | 21–89 | 22–96 | 23–88 | 24–75 |
 
 The command `lake exe bounds --table` prints this table. [Beavers.bounds](Beavers/Bounds.lean) proves that the endpoints enclose B, and [feasible_iff](Beavers/Number.lean) proves the blank-cell rule. The certificate checks run in the Lean kernel.
 
@@ -184,7 +184,7 @@ Here all four-step prefixes already admit nine-point certificates. The [same pai
 
 With a binary clause, [CoverSixSymmetry.lean](Beavers/CoverSixSymmetry.lean) reduces the initial triples to 41 patterns. The search tracks which clauses can cover an uncovered assignment and which can supply a missing literal. [CoverSixReserve.lean](Beavers/CoverSixReserve.lean) counts how many clauses are needed when these sets of candidates are disjoint. If only one slot remains, all requirements outside those sets must be met by the same clause. [CoverSixSound.lean](Beavers/CoverSixSound.lean) verifies the search, and [CoverTree.lean](Beavers/CoverTree.lean) checks the proofs, allowing later trees to reuse earlier results. Run `python3 tools/cover6.py` to regenerate the hints.
 
-### Ten clauses on five and six variables
+### Ten clauses on five, six and seven variables
 
 The [five-variable example](Beavers/FiveTen.lean) excludes these faces, again in order $x_4,\ldots,x_0$.
 
@@ -211,6 +211,17 @@ The [six-variable example](Beavers/SixTen.lean) also needs **at least 15 ER step
 ```
 
 [Orbits.lean](Beavers/Orbits.lean) verifies that six choices cover the first resolution up to symmetry. After five resolutions, one of 40 combinations of a packing and a weight table rules out a proof with fewer than ten further steps. [BlockCertificate.lean](Beavers/BlockCertificate.lean) checks the gate argument for both examples. Run `python3 tools/six_ten.py` to regenerate the six-variable hints.
+
+The [seven-variable example](Beavers/SevenTen.lean) also needs **at least 15 ER steps**. It is `rsmu/rsmu_7_10/mu_101.cnf` in the same catalogue. In order $x_6,\ldots,x_0$, the excluded faces are
+
+```text
+*****00   ****0*1   **00*1*   00*1***   *11*1**
+1**11**   01***1*   *010***   **0*101   1***010
+```
+
+[SevenTenSteps.lean](Beavers/SevenTenSteps.lean) checks 16 first moves up to symmetry. The search uses 91 ten-point certificates after five resolutions. For the remaining branches, it uses 66 nine-point, 15 eight-point and four seven-point certificates after six, seven and eight resolutions respectively. [PackedCertificate.lean](Beavers/PackedCertificate.lean) stores each packing with the maximal faces of weight one. [PackedRank.lean](Beavers/PackedRank.lean) reconstructs the weights and checks their inequalities in parallel using bit operations. Run `python3 tools/seven_ten.py` to regenerate the hints.
+
+The upper bound $B(7,10)\le18$ uses [WideSix.lean](Beavers/WideSix.lean). If a split in a formula of minimum width three leaves six clauses, and at most three of them shorten, the branch takes at most six steps. A seven-step branch would need at least four binaries. This argument also applies if some variables disappear in the split.
 
 ### Other proof ideas
 

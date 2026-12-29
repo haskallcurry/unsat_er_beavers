@@ -1,4 +1,5 @@
 import Beavers.BinaryElim
+import Beavers.WideSix
 
 /-! A recurrence on the exact dimensions of a minimal unsatisfiable
 problem. Keep both an exact-size bound and a bound for arbitrary
@@ -24,6 +25,9 @@ structure Sound (p : Row) (n m : Nat) : Prop where
 
 def child (p : Row) (m i : Nat) :=
   if i ≤ 3 then p.exactSize (m-i) else p.budget (m-i)
+
+def wideChild (p : Row) (m i j : Nat) :=
+  if m-i = 6 ∧ j ≤ 3 then min 6 (child p m i) else child p m i
 
 def afterUnit (q : Row) (m i : Nat) := child q (m-1) i + 1
 
@@ -52,7 +56,7 @@ def Check (n m k : Nat) (p q : Row) : Prop :=
     2 ≤ i → 2 ≤ j → i+j ≤ m → 5 ≤ i+j →
     ((3 ≤ i → child p m i + min (child p m j) (afterUnit q m j) + 1 ≤ k) ∧
       (i = 2 → lowSide p q m j + min (child p m j) (afterUnit q m j) + 1 ≤ k) ∧
-      (3*m ≤ (i+j)*n → child p m i + child p m j + 1 ≤ k))
+      (3*m ≤ (i+j)*n → wideChild p m i j + wideChild p m j i + 1 ≤ k))
 
 set_option synthInstance.maxSize 512 in
 instance (n m k p q) : Decidable (Check n m k p q) := by unfold Check; infer_instance
@@ -255,6 +259,21 @@ theorem regular (each : ∀ l : Lit, l.1 ∈ L → freq F l = 2)
   obtain ⟨i,a⟩ := List.exists_mem_of_length_pos pos
   exact ((cost (i,false) a).split (cost (i,true) a)).mono (by omega)
 
+theorem solveWide {l} (a : l.1 ∈ L) (w : ∀ C ∈ F, 3 ≤ (vars C L).length)
+    (hp : Sound p (n-1) m) :
+    Prove F (add (flip l) A) (wideChild p m (freq F l) (freq F (flip l))) := by
+  have side := h.solveChild a hp
+  unfold wideChild
+  split
+  · rename_i e
+    by_cases small : 6 ≤ child p m (freq F l)
+    · rw [Nat.min_eq_left small]
+      have := freq_add F l
+      have := h.len
+      exact h.core.wide_six h.sat w a (by omega) e.2
+    rwa [Nat.min_eq_right (by omega)]
+  exact side
+
 theorem wide (w : ∀ C ∈ F, 3 ≤ (vars C L).length)
     (hp : Sound p (n-1) m) (hq : Sound q (n-2) m) (ok : Check n m k p q) :
     Prove F A k := by
@@ -285,8 +304,8 @@ theorem wide (w : ∀ C ∈ F, 3 ≤ (vars C L).length)
   have cost := (ok.2.2.2.2.2.2 (freq F (j,true)) (List.mem_range.mpr (by omega))
     (freq F (j,false)) (List.mem_range.mpr (by omega))
     (h.full _ b) (h.full _ b) (by omega) (by omega)).2.2 avg
-  exact ((h.solveChild (l := (j,false)) b hp).split
-    (h.solveChild (l := (j,true)) b hp)).mono (by omega)
+  exact ((h.solveWide (l := (j,false)) b w hp).split
+    (h.solveWide (l := (j,true)) b w hp)).mono (by simp only [flip,Bool.not_false,Bool.not_true]; omega)
 
 theorem solve (hp : Sound p (n-1) m) (hq : Sound q (n-2) m) (ok : Check n m k p q) :
     Prove F A k := by

@@ -30,6 +30,7 @@ example : B 5 9 = 13 := B_five_nine
 example : B 6 9 = 13 := B_six_nine
 example : B 5 10 = 15 := B_five_ten
 example : 15 ≤ B 6 10 := (bounds 6 10).1
+example : 15 ≤ B 7 10 := (bounds 7 10).1
 example : 15 ≤ B 5 11 := (bounds 5 11).1
 example : B 12 13 = 12 := exact_of_bounds (by decide)
 example : B 12 14 = 23 := exact_of_bounds (by decide)

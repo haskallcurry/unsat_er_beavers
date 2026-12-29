@@ -39,8 +39,13 @@ def estimate_core(n, m, rows, caps, fallback):
             a = min(a, before+j-1)
         return a + min(child(j), 1 + child(j, 2)) + 1
 
+    def wide_child(i, j):
+        if m-i == 6 and j <= 3:
+            return min(6, child(i))
+        return child(i)
+
     binary = max(binary_cost(i, j) for i, j in pairs)
-    wide = max((child(i) + child(j) + 1 for i, j in pairs if (i+j)*n >= 3*m),
+    wide = max((wide_child(i, j) + wide_child(j, i) + 1 for i, j in pairs if (i+j)*n >= 3*m),
                default=0)
     k = min(m-n-1, n)
     linear = 2**k * (n+1-k) - 1

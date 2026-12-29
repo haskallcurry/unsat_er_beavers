@@ -68,45 +68,9 @@ the remaining six cannot require seven steps. A hard six-clause
 core needs four binary clauses on the four remaining variables. -/
 private theorem Bad.six {l} (a : l.1 ∈ L) (x : freq F l = 4) (y : freq F (flip l) ≤ 3) :
     Prove F (add (flip l) A) 6 := by
-  have t := h.core.toProblem.set a
-  have dim : (L.erase l.1).length = 4 := by rw [List.length_erase_of_mem a,h.dim]
-  have len : (dropLit F l).length = 6 := by have := h.len; have := freq_add F l; omega
-  obtain ⟨K,sub,le,s⟩ := Core.project t (h.sat l a)
-  by_cases few : K.length ≤ 3
-  · obtain ⟨b,u⟩ := s.toProblem.renumber
-    have d : Bounded ((dropLit F l).map (renum K)) 3 := fun i m => Nat.lt_of_lt_of_le (b i m) few
-    exact s.toProblem.pull drop_sub (Near.one d u (by rw [List.length_map,len]; decide))
-  have active (i) (m : i ∈ L.erase l.1) : Uses (dropLit F l) i := by
-    apply s.active
-    apply byContradiction
-    intro n
-    have nd := List.nodup_cons.mpr ⟨n,s.nd⟩
-    have := nd.length_le_of_subset (List.cons_subset.mpr ⟨m,sub⟩)
-    rw [List.length_cons] at this; omega
-  apply byContradiction
-  intro hard
-  have g : Six.Hard (dropLit F l) (add (flip l) A) (L.erase l.1) :=
-    ⟨⟨t,h.sat l a,active⟩,dim,len,fun p => hard (in_larger p drop_sub)⟩
-  let G := binaries (dropLit F l) (L.erase l.1)
-  have small : G ⊆ F.filter fun C => decide (C (flip l)) := by
-    intro C c
-    obtain ⟨m,r⟩ := List.mem_filter.mp c
-    obtain ⟨d,n⟩ := in_drop.mp m
-    have w := of_decide_eq_true r
-    have big := wide _ d
-    have v : l.1 ∈ vars C L := by
-      apply byContradiction
-      intro no
-      rw [width_keep h.core.nd no] at w
-      omega
-    refine List.mem_filter.mpr ⟨d,decide_eq_true ?_⟩
-    have p := (mem_vars.mp v).2
-    obtain ⟨i,b⟩ := l
-    cases b <;> simp only [flip,Bool.not_false,Bool.not_true] at n p ⊢ <;> grind
-  have : G.length ≤ freq F (flip l) :=
-    (s.nodup.sublist List.filter_sublist).length_le_of_subset small
-  have : 4 ≤ G.length := g.four_binaries
-  omega
+  have := h.len
+  have := freq_add F l
+  exact h.core.wide_six h.sat wide a (by omega) y
 
 private theorem Bad.high {l} (a : l.1 ∈ L) (big : 4 ≤ freq F l)
     (deg : 7 ≤ freq F l + freq F (flip l)) : False := by

@@ -82,9 +82,11 @@ class Cube:
                 return w
 
             choices = [choose(7919 * i % size) for i in range(8192)]
-        valid = {x: sum(1 << j for j, w in enumerate(choices) if (w & x).bit_count() <= 1)
-                 for x in self.faces}
-        return choices, valid
+        return choices, self.compatible(choices)
+
+    def compatible(self, choices):
+        return {x: sum(1 << j for j, w in enumerate(choices) if (w & x).bit_count() <= 1)
+                for x in self.faces}
 
 
 def chunks(db):
@@ -128,24 +130,26 @@ class Search:
             vertices ^= v
         return None
 
-    def cluster(self, prefixes, k, *, sampled=False):
+    def cluster(self, prefixes, k, *, sampled=False, pool=None):
         # For k = m a bit-vector test suffices to find a packing. At k = m-1
         # only a few prefixes remain, so use the general backtracking search.
         cube = self.cube
+        valid = self.valid if pool is None else cube.compatible(pool)
+        mask = self.all_choices if pool is None else (1 << len(pool)) - 1
         todo = sorted(prefixes, key=lambda p: (-sum(x.bit_count() for x in p), sorted(p)))
         subs = {x: {y for y in cube.faces if y & ~x == 0} for x in cube.faces}
         while todo:
             faces = set(self.inputs)
             covered = set().union(*(subs[x] for x in self.inputs))
-            bits, rest, failed = self.all_choices, [], set()
+            bits, rest, failed = mask, [], set()
             for p in todo:
                 if p <= covered:
                     continue
                 extra = p - covered
                 test = bits
-                if k == len(self.inputs):
+                if k == len(self.inputs) or pool is not None:
                     for x in extra:
-                        test &= self.valid[x]
+                        test &= valid[x]
                 else:
                     test = self.packing(faces | extra, k, cube.full)
                 if not test or extra in failed:
@@ -161,7 +165,10 @@ class Search:
                 covered = extended
                 bits = test
             assert len(rest) < len(todo)
-            if sampled:
+            if pool is not None:
+                choice = pool[(bits & -bits).bit_length() - 1]
+                points = [cube.assignment(v) for v in cube.vertices if choice >> v & 1]
+            elif sampled:
                 assert k == len(self.inputs) and bits
                 choice = self.choices[(bits & -bits).bit_length() - 1]
                 points = [cube.assignment((choice & x).bit_length() - 1)
@@ -187,6 +194,28 @@ class Search:
         main = list(self.cluster(prefixes - extra, m))
         extra.update({q for p in extra for q in self.successors(p)})
         return main, list(self.cluster(extra, m-1))
+
+
+def compact(cube, k, samples):
+    """Specify only the maximal faces of weight one. Lean reconstructs
+    the weights from these and checks the resulting inequalities."""
+    codes = {f: i for i, f in enumerate(cube.excluded)}
+    snippets = []
+    for points, table in samples:
+        assert len(points) == k and table[cube.full] > k
+        seeds = []
+        for face in reversed(cube.faces):
+            if table[face] == 1 and all(face & ~x for x in seeds):
+                seeds.append(face)
+        snippets.append(f"({points},\n    {list(map(codes.get, seeds))})")
+    data = "[\n  " + ",\n  ".join(snippets) + "]"
+    return f"""def hints{k} : List Packed.Hint := {data}
+noncomputable def samples{k} := Packed.samples {cube.n} hints{k}
+noncomputable def db{k} := Packed.database {cube.n} hints{k}
+
+theorem good{k} : Trusted {cube.n} db{k} samples{k} {k} := Packed.verify_ok (by decide +kernel)
+
+"""
 
 
 def render(cube, k, samples, *, heartbeats=80000000, depth=16000):
