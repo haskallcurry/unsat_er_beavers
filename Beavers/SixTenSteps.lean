@@ -1,6 +1,5 @@
 import Beavers.SixTenMain
 
-/- The search checks each orbit of first moves. -/
 namespace Beavers.Certificate.SixTen
 open Prefix
 
@@ -22,9 +21,9 @@ theorem backed_ok : Covers 6 9 backed := by
   intro L moves _ _ _ fail
   contradiction
 
-def check (x : Nat) (moves : List Nat) :=
-  testWith 6 db10 samples10.length backed (x :: inputs) (newMoves 6 x inputs moves)
-    (lookup db10 samples10.length x) 4
+noncomputable def check (x : Nat) (moves : List Nat) :=
+  testWith 6 db10 40 backed (x :: inputs) (newMoves 6 x inputs moves)
+    (lookup db10 40 x) 4
 
 set_option maxHeartbeats 600000000
 set_option maxRecDepth 32000

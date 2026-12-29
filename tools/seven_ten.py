@@ -5,13 +5,11 @@ Neither the catalogue nor a network connection is needed at build time.
 """
 from functools import reduce
 from operator import and_
-from pathlib import Path
 
-from certificates import Search, compact
-from five_ten import orbits, prefixes, symmetries
+from certificates import Search
+from five_ten import orbits, prefixes, symmetries, write_proof
 
 WORDS = "*****00 ****0*1 **00*1* 00*1*** *11*1** 1**11** 01***1* *010*** **0*101 1***010"
-OUT = Path("Beavers")
 
 
 class CoverSearch(Search):
@@ -70,7 +68,6 @@ class CoverSearch(Search):
 def main():
     search = CoverSearch()
     cube = search.cube
-    code = cube.excluded.index
     perms, actions = zip(*symmetries(cube, WORDS))
     cases = list(orbits(search, actions))
     todo = prefixes(search, cases)
@@ -78,58 +75,16 @@ def main():
     main_group = list(search.cluster(todo-extra, 10, sampled=True))
     print(f"{len(cases)} orbits, {len(todo)} prefixes, {len(extra)} to refine", flush=True)
     del todo
-    tables = {}
-    sizes = {}
+    groups_by_size = {}
     for k in (10, 9, 8, 7):
         if k < 10:
             extra.update({q for p in extra for q in search.successors(p)})
         groups, extra = search.refine(extra, k)
         if k == 10:
             groups = main_group + groups
-        print(f"{len(groups)} witnesses with {k} points", flush=True)
-        tables[k] = compact(cube, k, groups)
-        sizes[k] = len(groups)
+        groups_by_size[k] = groups
     assert not extra
-    header = """import Beavers.Prefix
-import Beavers.PackedCertificate
-
-/- Generated hints for the SevenTen example. -/
-namespace Beavers.Certificate.SevenTen
-set_option maxHeartbeats 600000000
-set_option maxRecDepth 32000
-
-"""
-    end = "\nend Beavers.Certificate.SevenTen\n"
-    for name, ks in [("Main", [10]), ("Extra", [9, 8, 7])]:
-        data = "".join(tables[k] for k in ks)
-        (OUT / f"SevenTen{name}.lean").write_text(header + data.rstrip() + "\n" + end)
-    body = """import Beavers.SevenTenMain
-import Beavers.SevenTenExtra
-
-namespace Beavers.Certificate.SevenTen
-open Prefix
-
-"""
-    body += f"def inputs : List Nat := {list(map(code, search.inputs))}\n\n"
-    body += "def symmetries : List (List Nat) :=\n  [" + ",\n   ".join(map(str, perms)) + "]\n\n"
-    body += f"""noncomputable def backed := resume 7 db9 {sizes[9]}
-  (resume 7 db8 {sizes[8]} (fallback db7 {sizes[7]}))
-
-theorem backed_ok : Covers 7 9 backed :=
-  resume_ok good9 (resume_ok good8 (fallback_ok (by decide) good7))
-
-noncomputable def check (x : Nat) (moves : List Nat) :=
-  testWith 7 db10 {sizes[10]} backed (x :: inputs) (newMoves 7 x inputs moves)
-    (lookup db10 {sizes[10]} x) 4
-
-set_option maxHeartbeats 600000000
-set_option maxRecDepth 32000
-
-"""
-    for i, (r, moves) in enumerate(cases):
-        body += f"def tail{i} : List Nat := {list(map(code, moves))}\n"
-        body += f"theorem check{i} : check {code(r)} tail{i} := by decide +kernel\n\n"
-    (OUT / "SevenTenSteps.lean").write_text(body.rstrip() + "\n" + end)
+    write_proof("SevenTen", search, perms, cases, groups_by_size)
 
 
 if __name__ == "__main__":
