@@ -16,15 +16,15 @@ A single number is exact. A range gives inclusive lower and upper bounds. For ex
 | 5 |  |  | 5 |  |  |  |  |  |  |  |
 | 6 |  |  | 5 | 7 |  |  |  |  |  |  |
 | 7 |  |  | 6 | 7–10 | 9–11 |  |  |  |  |  |
-| 8 |  |  | 7 | 8–11 | 9–15 | 11–15 |  |  |  |  |
-| 9 |  |  |  | 9–11 | 10–19 | 11–23 | 13–23 |  |  |  |
-| 10 |  |  |  | 10–11 | 11–21 | 12–31 | 13–31 | 15–31 |  |  |
-| 11 |  |  |  | 11 | 12–22 | 13–34 | 14–47 | 15–47 | 17–47 |  |
-| 12 |  |  |  | 12 | 13–23 | 14–39 | 15–57 | 16–63 | 17–63 | 19–63 |
-| 13 |  |  |  | 13 | 14–23 | 15–41 | 16–63 | 17–93 | 18–95 | 19–95 |
-| 14 |  |  |  | 13 | 15–23 | 16–44 | 17–71 | 18–104 | 19–127 | 20–127 |
-| 15 |  |  |  | 14 | 16–25 | 17–45 | 18–74 | 19–115 | 20–169 | 21–191 |
-| 16 |  |  |  | 15 | 17–25 | 18–47 | 19–81 | 20–129 | 21–188 | 22–255 |
+| 8 |  |  | 7 | 11 | 11–15 | 11–15 |  |  |  |  |
+| 9 |  |  |  | 11 | 12–19 | 12–23 | 13–23 |  |  |  |
+| 10 |  |  |  | 11 | 13–21 | 13–31 | 13–31 | 15–31 |  |  |
+| 11 |  |  |  | 11 | 14–22 | 14–34 | 14–47 | 15–47 | 17–47 |  |
+| 12 |  |  |  | 12 | 15–23 | 15–39 | 15–57 | 16–63 | 17–63 | 19–63 |
+| 13 |  |  |  | 13 | 16–23 | 16–41 | 16–63 | 17–93 | 18–95 | 19–95 |
+| 14 |  |  |  | 13 | 17–23 | 17–44 | 17–71 | 18–104 | 19–127 | 20–127 |
+| 15 |  |  |  | 14 | 18–25 | 18–45 | 18–74 | 19–115 | 20–169 | 21–191 |
+| 16 |  |  |  | 15 | 19–25 | 19–47 | 19–81 | 20–129 | 21–188 | 22–255 |
 
 The table comes from `lake exe bounds --table`. [Beavers.bounds](Beavers/Bounds.lean) proves that the two computed endpoints enclose B for all inputs.
 
@@ -46,6 +46,7 @@ import Beavers
 open Beavers
 
 example : B 4 6 = 7 := exact_of_bounds (by decide)
+example : B 4 8 = 11 := exact_of_bounds (by decide)
 example : 9 ≤ B 5 7 ∧ B 5 7 ≤ 11 := bounds 5 7
 example (n : Nat) (h : 3 ≤ n) : B n (2^n - 3) = 2^n - 3 :=
   B_minus_three h
@@ -79,6 +80,7 @@ The clause bound has initial values $T(0),\ldots,T(4)=0,0,1,2,3$ and recurrence 
 | $n=3$ | $5$ if $m=5$, otherwise $\min(m,8)-1$ | `B_three` |
 | $n\ge3$, $m=5$ | $5$ | `B_five` |
 | $n\ge4$, $m=6$ | $7$ | `B_six` |
+| $n=4$, $8\le m\le11$ | $11$ | `B_four_plateau` |
 | $m+2\ge2^n$ | $\min(m,2^n)-1$ | `B_near` |
 | $n\ge3$, $m=2^n-3$ | $2^n-3$ | `B_minus_three` |
 | $n\ge4$, $m=2^n-4$ | $2^n-4$ | `B_minus_four` |
@@ -89,6 +91,19 @@ The clause bound has initial values $T(0),\ldots,T(4)=0,0,1,2,3$ and recurrence 
 Take the three implications $x\to y$, $y\to z$, $z\to x$ and the clauses $x\lor y\lor z$ and $\neg x\lor\neg y\lor\neg z$. The implications force equality, and the two wide clauses exclude both constant assignments.
 
 On a directed cycle of $d\ge1$ variables, this construction has $d+2$ clauses and minimum ER cost **exactly $2d-1$**. Resolving around the cycle reduces each wide clause to a unit in $d-1$ steps. One final resolution closes the proof. For the lower bound, every introduction is satisfied by both constant assignments. Each resolution can remove at most one variable from the literals common to all positive clauses or to all negative clauses. Only the empty clause can make progress on both sides at once. See [Polarity.lean](Beavers/Polarity.lean) and [Cycle.lean](Beavers/Cycle.lean).
+
+### Why eight clauses can take eleven steps
+
+The eight clauses in [Eight.lean](Beavers/Eight.lean) each exclude one of the following pairs of assignments. The bits are listed in variable order $x_3,x_2,x_1,x_0$, and a star means either value.
+
+```text
+*000   0*01   001*   01*0
+*111   10*1   1*10   110*
+```
+
+These eight edges partition the four-dimensional cube. Pick one assignment from each edge. Each input clause excludes at most one of the eight selected assignments. [Overhead.lean](Beavers/Overhead.lean) shows that any ER proof costing less than $8+3$ would yield an ordinary resolution proof at least as short. The key is that the last indispensable introduction must contribute all three of its defining clauses.
+
+For ordinary resolution, [Certificate.lean](Beavers/Certificate.lean) checks every possible prefix of three resolutions. After each prefix, there is still a choice of eight assignments with the same property for all available clauses. This forces at least seven more steps. [Tight.lean](Beavers/Tight.lean) rules out equality using clause weights checked by [Rank.lean](Beavers/Rank.lean). Seven steps would leave no room for reuse, and the empty clause has weight greater than the combined weight of eight inputs. This gives $3+8=11$ steps. The upper bound at eleven clauses then settles all four budgets from eight through eleven.
 
 ### Other proof ideas
 

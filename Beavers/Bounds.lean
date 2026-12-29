@@ -1,5 +1,6 @@
 import Beavers.Cycle
 import Beavers.Profile
+import Beavers.Eight
 import Beavers.Restriction
 
 namespace Beavers
@@ -93,18 +94,35 @@ theorem cycleBound_le (n m t) : cycleBound n m t ≤ B n m := by
     omega
   · exact Nat.zero_le _
 
+/-- The irreducible matching on the four-dimensional cube, optionally lifted. -/
+def matchingBound (n m : Nat) :=
+  if 4 ≤ n ∧ 8 ≤ m then 11 + min (m-8) (2^n-16) else 0
+
+theorem matchingBound_le (n m) : matchingBound n m ≤ B n m := by
+  unfold matchingBound
+  split
+  · rename_i h
+    let k := min (m-8) (2^n-16)
+    have p : 16 ≤ 2^n := Nat.pow_le_pow_right (by decide : 0 < 2) h.1
+    have a := B_extend (n := 4) (m := 8) (k := k) (by decide) h.1 (by unfold k; omega)
+    have b := B_mono (n := n) (n' := n) (m := 8+k) (m' := m) (by omega) (by unfold k; omega)
+    have := Certificate.Eight.lower
+    change 11+k ≤ _
+    omega
+  · exact Nat.zero_le _
+
 def lower (n m : Nat) : Nat :=
-  ((List.range n).map (cycleBound n m)).foldr max (min m (2^n)-1)
+  ((List.range n).map (cycleBound n m)).foldr max (max (matchingBound n m) (min m (2^n)-1))
 
 def upper := Small.profile
 
 theorem bounds (n m) : lower n m ≤ B n m ∧ B n m ≤ upper n m := by
   constructor
-  · suffices aux : ∀ L : List Nat, (L.map (cycleBound n m)).foldr max (min m (2^n)-1) ≤ B n m
+  · suffices aux : ∀ L : List Nat, (L.map (cycleBound n m)).foldr max (max (matchingBound n m) (min m (2^n)-1)) ≤ B n m
       from aux _
     intro L
     induction L with
-    | nil => exact B_lower n m
+    | nil => exact Nat.max_le.mpr ⟨matchingBound_le n m,B_lower n m⟩
     | cons t L ih =>
       simp only [List.map_cons,List.foldr_cons]
       exact Nat.max_le.mpr ⟨cycleBound_le n m t,ih⟩
@@ -116,5 +134,9 @@ theorem bounds (n m) : lower n m ≤ B n m ∧ B n m ≤ upper n m := by
 theorem exact_of_bounds {n m a : Nat} (h : lower n m = a ∧ upper n m = a) : B n m = a := by
   have := bounds n m
   omega
+
+theorem B_four_plateau {m} (lo : 8 ≤ m) (hi : m ≤ 11) : B 4 m = 11 :=
+  Nat.le_antisymm (Nat.le_trans (B_mono (Nat.le_refl _) hi) (bounds 4 11).2)
+    (Nat.le_trans Certificate.Eight.lower (B_mono (Nat.le_refl _) lo))
 
 end Beavers
