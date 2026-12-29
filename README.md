@@ -6,7 +6,7 @@
 
 A single number is exact. A range gives inclusive lower and upper bounds. The seven-clause row shows how the maximum rises from **6** to **8** to **9** as the variable budget grows.
 
-**m** = clause budget (rows), **n** = variable budget (columns). A blank cell repeats an earlier budget under the convention $m>2^n$, $n\ge m$, or $m\ge4$ and $n\ge m-1$.
+**m** = clause budget (rows), **n** = variable budget (columns). A blank cell repeats its neighbor above or to the left when $m>2^n$, $n\ge m$, or $m\ge4$ and $n\ge m-1$.
 
 | m/n | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 |
 | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -16,8 +16,8 @@ A single number is exact. A range gives inclusive lower and upper bounds. The se
 | 5 |  |  | 5 |  |  |  |  |  |  |  |
 | 6 |  |  | 5 | 7 |  |  |  |  |  |  |
 | 7 |  |  | 6 | 8 | 9 |  |  |  |  |  |
-| 8 |  |  | 7 | 11 | 11–14 | 11–15 |  |  |  |  |
-| 9 |  |  |  | 11 | 12–15 | 12–18 | 13–19 |  |  |  |
+| 8 |  |  | 7 | 11 | 11–14 | 11–14 |  |  |  |  |
+| 9 |  |  |  | 11 | 12–15 | 12–18 | 13–18 |  |  |  |
 | 10 |  |  |  | 11 | 13–19 | 13–24 | 13–26 | 15–26 |  |  |
 | 11 |  |  |  | 11 | 14–20 | 14–29 | 14–34 | 15–36 | 17–36 |  |
 | 12 |  |  |  | 12 | 15–23 | 15–34 | 15–41 | 16–46 | 17–47 | 19–47 |
@@ -87,6 +87,16 @@ The clause bound has initial values $T(0),\ldots,T(4)=0,0,1,2,3$ and recurrence 
 | $n\ge3$, $m=2^n-3$ | $2^n-3$ | `B_minus_three` |
 | $n\ge4$, $m=2^n-4$ | $2^n-4$ | `B_minus_four` |
 | $n\ge4$, $m=2^n-5$ | $2^n-5$ | `B_minus_five` |
+
+### Why the table has blank cells
+
+[Domination.lean](Beavers/Domination.lean) proves `dominated_eq` for the predicate used by the table printer. For $m\ge4$ and $n\ge m-2$ it proves the stronger identity
+
+$$
+B(n,m) = \max\bigl(B(m-3,m),\,2m-5\bigr).
+$$
+
+Take a minimally unsatisfiable core with $a$ active variables and $b$ clauses. [Deficiency.lean](Beavers/Deficiency.lean) proves $b\ge a+1$ by [saturating](Beavers/Saturation.lean) the core and splitting a variable of minimum degree. [Singular.lean](Beavers/Singular.lean) proves that $b=a+1$ costs exactly $a$ steps and $b=a+2$ costs at most $2a-1$. Any smaller core in the identity uses at most $m-3$ variables. [Rename.lean](Beavers/Rename.lean) transfers its ER proof to the original input, keeping the auxiliary variables fresh. The cycle on $m-2$ variables attains the other term.
 
 ### Why five clauses can take five steps
 

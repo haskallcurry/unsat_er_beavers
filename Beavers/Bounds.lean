@@ -1,4 +1,4 @@
-import Beavers.Cycle
+import Beavers.Domination
 import Beavers.Profile
 import Beavers.Eight
 import Beavers.Seven
@@ -132,7 +132,15 @@ theorem initialBound_le (n m) : initialBound n m ≤ B n m := by
 def lower (n m : Nat) : Nat :=
   ((List.range n).map (cycleBound n m)).foldr max (initialBound n m)
 
-def upper := Small.profile
+theorem B_profile (n m) : B n m ≤ Small.profile n m := by
+  apply (B_spec n m).2
+  rintro F ⟨b,l,u⟩
+  exact (Small.profile_ok n m (Small.Problem.start u b) (List.Subset.refl _)
+    List.length_range l).finish
+
+def upper (n m : Nat) :=
+  if 4 ≤ m ∧ m-2 ≤ n then max (Small.profile (m-3) m) (2*m-5)
+  else Small.profile n m
 
 theorem bounds (n m) : lower n m ≤ B n m ∧ B n m ≤ upper n m := by
   constructor
@@ -144,10 +152,13 @@ theorem bounds (n m) : lower n m ≤ B n m ∧ B n m ≤ upper n m := by
     | cons t L ih =>
       simp only [List.map_cons,List.foldr_cons]
       exact Nat.max_le.mpr ⟨cycleBound_le n m t,ih⟩
-  · apply (B_spec n m).2
-    rintro F ⟨b,l,u⟩
-    exact (Small.profile_ok n m (Small.Problem.start u b) (List.Subset.refl _)
-      List.length_range l).finish
+  · unfold upper
+    split
+    · rename_i h
+      rw [B_cut h.1 h.2]
+      have := B_profile (m-3) m
+      omega
+    · exact B_profile n m
 
 theorem exact_of_bounds {n m a : Nat} (h : lower n m = a ∧ upper n m = a) : B n m = a := by
   have := bounds n m

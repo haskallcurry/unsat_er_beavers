@@ -2,9 +2,6 @@ import Beavers
 
 open Beavers
 
-def dominated (n m : Nat) : Bool :=
-  m > 2^n || n ≥ m || (m ≥ 4 && n ≥ m-1)
-
 def cell (n m : Nat) : String :=
   if dominated n m then "" else
   let lo := lower n m
