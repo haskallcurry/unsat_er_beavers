@@ -115,7 +115,7 @@ With four variables the answer drops to **eight**. [FourSeven.lean](Beavers/Four
 The eight clauses in [Eight.lean](Beavers/Eight.lean) each exclude one of the following pairs of assignments. The bits are listed in variable order $x_3,x_2,x_1,x_0$, and a star means either value.
 
 ```text
-*000   0*01   001*   01*0
+*000   0*01   01*0   001*
 *111   10*1   1*10   110*
 ```
 
