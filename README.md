@@ -19,12 +19,12 @@ Every entry is verified in Lean. A single number is exact. A range gives inclusi
 | 8 |  |  | 7 | 11 | 10 | 11 | 7 |  |  |  |  |  |
 | 9 |  |  |  | 11 | 13 | 13 | 13 | 8 |  |  |  |  |
 | 10 |  |  |  | 11 | 15 | 15–20 | 15–18 | 15 | 9 |  |  |  |
-| 11 |  |  |  | 11 | 15–20 | 16–23 | 17–25 | 16–23 | 17 | 10 |  |  |
+| 11 |  |  |  | 11 | 15–20 | 16–23 | 17–25 | 16–21 | 17 | 10 |  |  |
 | 12 |  |  |  | 12 | 15–23 | 17–27 | 17–32 | 21–32 | 17–31 | 19 | 11 |  |
-| 13 |  |  |  | 13 | 16–23 | 18–32 | 18–41 | 21–44 | 23–39 | 19–35 | 21 | 12 |
-| 14 |  |  |  | 13 | 17–23 | 19–37 | 19–48 | 21–53 | 23–56 | 27–52 | 21–39 | 23 |
-| 15 |  |  |  | 14 | 18–25 | 20–41 | 20–53 | 21–67 | 24–77 | 27–71 | 29–61 | 23–43 |
-| 16 |  |  |  | 15 | 19–25 | 21–47 | 21–61 | 22–83 | 25–89 | 27–96 | 29–88 | 33–75 |
+| 13 |  |  |  | 13 | 16–23 | 18–32 | 18–41 | 21–44 | 23–37 | 19–35 | 21 | 12 |
+| 14 |  |  |  | 13 | 17–23 | 19–37 | 19–48 | 21–53 | 23–54 | 27–49 | 21–39 | 23 |
+| 15 |  |  |  | 14 | 18–25 | 20–41 | 20–53 | 21–67 | 24–77 | 27–69 | 29–56 | 23–43 |
+| 16 |  |  |  | 15 | 19–25 | 21–47 | 21–61 | 22–83 | 25–89 | 27–92 | 29–85 | 33–71 |
 
 The command `lake exe bounds --table` prints this table. [Beavers.bounds](Beavers/Bounds.lean) proves that the endpoints enclose B, and [feasible_iff](Beavers/Number.lean) proves the blank-cell rule. The certificate checks run in the Lean kernel.
 
@@ -248,5 +248,7 @@ The upper bound $B(7,10)\le18$ uses [WideSix.lean](Beavers/WideSix.lean). If a s
 * [Restriction.lean](Beavers/Restriction.lean) proves $B(n+1,m+k)\ge B(n,m)+k$ for feasible $(n,m)$ and $1\le k\le2^n$. A new selector chooses between an extremal formula and a minimally unsatisfiable k-clause formula. Restricting the selector preserves a proof of the first formula and accounts separately for at least k resolutions needed by the second. Iterating it to add $d$ variables requires at least $d$ extra clauses.
 * [Branch.lean](Beavers/Branch.lean) combines both budgets. If one sign occurs only once, choose the cheaper of elimination and a split. Otherwise each side of a split removes at least two clauses. A binary clause creates a unit on one side. If all clauses have width at least three, [Incidence.lean](Beavers/Incidence.lean) finds a variable occurring at least as often as the average. When every literal occurs exactly twice, each branch leaves another variable with at most one occurrence of one sign.
 * [CoreStep.lean](Beavers/CoreStep.lean) tracks exact dimensions after saturation. If every literal occurs at least twice, dropping two or three clauses keeps all the nonpivot variables active. A binary clause then lets one branch eliminate a unit. When both literals of a binary occur exactly twice, satisfying one leaves just one occurrence of the other. The recurrence compares the cost of eliminating that variable with the usual split bound.
-* [BinaryElim.lean](Beavers/BinaryElim.lean) gives another option. Suppose a saturated formula has the binary $l\lor k$, some other clause contains $l$, and each sign of $k$ occurs twice. That other clause must contain $\neg k$. Resolving it with the binary removes $\neg k$ from it. Now only one clause contains $\neg k$, so two more resolutions eliminate the variable of $k$.
+* [BinaryElim.lean](Beavers/BinaryElim.lean) handles a binary $l\lor k$ when $\neg k$ occurs twice. Another clause containing $l$ also contains $\neg k$ by saturation. Resolving it with the binary removes $\neg k$ from it. Now only one clause contains $\neg k$, so we can eliminate the variable of $k$ at a cost bounded by the original frequency of $k$. A minimal core after the first resolution can lose at most one clause, since we can replace the resolvent by its two parents. All other variables stay active.
+* [TwoSingles.lean](Beavers/TwoSingles.lean) applies when every literal occurs exactly twice and all clauses have width at least three. In a clause deleted by a split, two other literals each lose one occurrence. Their remaining occurrences lie in different clauses. One of the two elimination orders costs at most four steps in total.
+* [FourDrop.lean](Beavers/FourDrop.lean) handles a split that deletes four clauses. Suppose every literal occurs at least twice and two other variables disappear. Both variables occur in all four deleted clauses. Saturation forces all four sign patterns on the pair, so three resolutions replace those clauses by one clause omitting both variables.
 * [Profile.lean](Beavers/Profile.lean) checks the bounds for arbitrary subproblems and [CoreProfile.lean](Beavers/CoreProfile.lean) checks the sharper bounds for exact dimensions. Run `python3 tools/profile.py` and `python3 tools/core_profile.py` to reproduce the proposed rows. [Residual.lean](Beavers/Residual.lean) lifts proofs from the smaller problems back to the original input.

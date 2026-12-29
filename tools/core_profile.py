@@ -20,16 +20,20 @@ def estimate_core(n, m, rows, caps, fallback):
 
     def child(i, depth=1):
         # Every nonpivot variable has at least four occurrences.
+        if i == 4 and depth == 1:
+            return max(rows[n-1][m-i], rows[n-2][m-i])
         costs = rows if i <= 3 else caps
         return costs[n-depth][m-i-(depth-1)]
 
     small = rows[n-1][m-1] + 2
+    collapse = caps[n-2][m-3] + 3
     p = caps[n-1]
     singular = max(min(rows[n-1][m-1] + t, p[max(0, m-t-1)] + p[m-2] + 1)
                    for t in range(3, m+1))
     before = rows[n-2][m-3]
-    regular = 2*before + 5 if 3*m <= 4*n else 0
-    balanced = min(2*before+3, p[m-1]+3)
+    regular = min(2*before+5, 2*rows[n-3][m-4]+9) if 3*m <= 4*n else 0
+    previous = max(rows[n-1][m-1], rows[n-1][m-2])
+    balanced = min(2*before+3, previous+3)
     pairs = [(i, j) for i in range(2, m-1) for j in range(2, m-i+1) if i+j >= 5]
     def binary_cost(i, j):
         a = child(i)
@@ -37,7 +41,8 @@ def estimate_core(n, m, rows, caps, fallback):
             # Both signs in the binary occur twice. The other
             # endpoint's opposite occurs at most j times.
             a = min(a, before+j-1)
-        return a + min(child(j), 1 + child(j, 2)) + 1
+        branch = a + min(child(j), 1 + child(j, 2)) + 1
+        return min(branch, previous+i+1) if j == 2 else branch
 
     def wide_child(i, j):
         if m-i == 6 and j <= 3:
@@ -49,7 +54,7 @@ def estimate_core(n, m, rows, caps, fallback):
                default=0)
     k = min(m-n-1, n)
     linear = 2**k * (n+1-k) - 1
-    return min(fallback, linear, max(small, singular, regular, balanced, binary, wide))
+    return min(fallback, linear, max(small, collapse, singular, regular, balanced, binary, wide))
 
 
 def main():
