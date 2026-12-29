@@ -17,16 +17,20 @@ A single number is exact. A range gives inclusive lower and upper bounds. The se
 | 6 |  |  | 5 | 7 |  |  |  |  |  |  |
 | 7 |  |  | 6 | 8 | 9 |  |  |  |  |  |
 | 8 |  |  | 7 | 11 | 11 | 11 |  |  |  |  |
-| 9 |  |  |  | 11 | 12–15 | 12–18 | 13–18 |  |  |  |
-| 10 |  |  |  | 11 | 13–19 | 13–21 | 13–23 | 15–23 |  |  |
-| 11 |  |  |  | 11 | 14–20 | 14–28 | 14–31 | 15–32 | 17–32 |  |
-| 12 |  |  |  | 12 | 15–23 | 15–32 | 15–38 | 16–43 | 17–45 | 19–45 |
-| 13 |  |  |  | 13 | 16–23 | 16–35 | 16–49 | 17–55 | 18–57 | 19–58 |
-| 14 |  |  |  | 13 | 17–23 | 17–40 | 17–57 | 18–68 | 19–76 | 20–79 |
-| 15 |  |  |  | 14 | 18–25 | 18–43 | 18–61 | 19–83 | 20–99 | 21–103 |
-| 16 |  |  |  | 15 | 19–25 | 19–47 | 19–69 | 20–99 | 21–119 | 22–134 |
+| 9 |  |  |  | 11 | 13–15 | 13–18 | 13–18 |  |  |  |
+| 10 |  |  |  | 11 | 13–19 | 14–21 | 14–23 | 15–23 |  |  |
+| 11 |  |  |  | 11 | 14–20 | 15–28 | 15–31 | 15–32 | 17–32 |  |
+| 12 |  |  |  | 12 | 15–23 | 16–32 | 16–38 | 16–43 | 17–45 | 19–45 |
+| 13 |  |  |  | 13 | 16–23 | 17–35 | 17–49 | 17–55 | 18–57 | 19–58 |
+| 14 |  |  |  | 13 | 17–23 | 18–40 | 18–57 | 18–68 | 19–76 | 20–79 |
+| 15 |  |  |  | 14 | 18–25 | 19–43 | 19–61 | 19–83 | 20–99 | 21–103 |
+| 16 |  |  |  | 15 | 19–25 | 20–47 | 20–69 | 20–99 | 21–119 | 22–134 |
 
-The table comes from `lake exe bounds --table`. [Beavers.bounds](Beavers/Bounds.lean) proves that the two computed endpoints enclose B for all inputs.
+**Every endpoint in the table is verified by Lean.** The command `lake exe bounds --table` uses the functions in [Beavers.bounds](Beavers/Bounds.lean), which proves that the two computed endpoints enclose B for all inputs. The certificate checks run in the Lean kernel.
+
+### Related work
+
+Tomáš Peitl and Stefan Szeider study ordinary resolution in [Finding the Hardest Formulas for Resolution](https://ac.tuwien.ac.at/files/tr/ac-tr-20-008.pdf) (CP 2020, TU Wien AC-TR-20-008). Their length includes the input clauses used. For a minimally unsatisfiable formula with $m$ clauses, subtract $m$ to count just the resolution steps. Here inputs are free, the budgets are upper limits, and an ER proof can also introduce variables. Their results guide the search for examples. The table above uses only the proofs in this repository.
 
 ## Run
 
@@ -49,6 +53,7 @@ example : B 4 6 = 7 := exact_of_bounds (by decide)
 example : B 4 8 = 11 := exact_of_bounds (by decide)
 example : B 5 7 = 9 := B_seven (by decide)
 example : B 6 8 = 11 := B_eight (by decide)
+example : 13 ≤ B 5 9 := Certificate.Nine.lower
 example (n : Nat) (h : 3 ≤ n) : B n (2^n - 3) = 2^n - 3 :=
   B_minus_three h
 ```
@@ -132,6 +137,20 @@ The data in Seven.lean and Eight.lean can be regenerated with `python3 tools/cer
 By `B_cut`, it suffices to handle five active variables. [LowDegree.lean](Beavers/LowDegree.lean) proves that a minimal six-clause problem needing seven steps must use each active literal exactly twice. [EightDegree.lean](Beavers/EightDegree.lean) uses that restriction in the branches of a hypothetical eight-clause counterexample. Counting the occurrences forces both signs of all five variables to occur twice.
 
 That leaves 20 literal occurrences, so at least four of the eight clauses are binary. [EightUpper.lean](Beavers/EightUpper.lean) shows that in a saturated counterexample each sign can belong to at most one binary clause. Eight binary occurrences on five variables therefore put both signs of some variable in binary clauses. Splitting on that variable leaves two branches costing at most five each. The total is at most $5+5+1=11$.
+
+### A nine-clause example requiring at least thirteen steps
+
+The nine clauses of [NineInput.lean](Beavers/NineInput.lean) exclude these faces of the five-dimensional cube, in order $x_4,x_3,x_2,x_1,x_0$.
+
+```text
+01***   00*00   **001
+*001*   *01*1   **110
+1*0*0   11*11   1*10*
+```
+
+[Pairs.lean](Beavers/Pairs.lean) pairs two private assignments per clause. Each possible nonconstant pivot, including the output of one OR introduction, separates some pair. Count the pairs containing a falsifying assignment and add one if the clause is false on every selected assignment. This weight is subadditive under resolution. Each input has weight one, the gate clauses have weight zero, and the empty clause has weight ten. [Tight.lean](Beavers/Tight.lean) uses the weight to show that any ER refutation costing at most twelve would give an ordinary refutation at that cost.
+
+[Prefix.lean](Beavers/Prefix.lean) checks four ordinary resolutions. In most cases a nine-point certificate forces at least nine more steps. Where that fails, the checker considers a fifth resolution and verifies an eight-point certificate. Both cases give a total of at least thirteen. The proof permits independent resolutions to be reordered and removes tautological lines. [Nine.lean](Beavers/Nine.lean) combines the arguments. Run `python3 tools/nine.py` to regenerate the two witness tables.
 
 ### Other proof ideas
 

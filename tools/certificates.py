@@ -1,4 +1,4 @@
-"""Generate the Lean certificates for the four-variable lower bounds.
+"""Generate the Lean certificates for the four- and five-variable lower bounds.
 
 Run with Python 3.10+ from the repository root. Lean independently checks
 the supplied witnesses, including every possible resolution prefix.
@@ -8,60 +8,75 @@ from itertools import combinations, product
 from pathlib import Path
 
 
-# A face is a 16-bit set of assignments falsifying a clause. For example,
-# '*000' denotes the two assignments 0000 and 1000.
-VERTICES = range(16)
-FULL = (1 << 16) - 1
-HALVES = [sum(1 << v for v in VERTICES if (v >> i) & 1) for i in range(4)]
-FACES = [FULL]
-for half in HALVES:
-    FACES += [x & half for x in FACES] + [x & ~half for x in FACES]
-FACES.sort(key=int.bit_count)
-SPLITS = {x: [(x & h, x & ~h) for h in HALVES if x & h and x & ~h] for x in FACES}
+class Cube:
+    """A face is a set of assignments falsifying a clause, stored as a bit mask."""
+
+    def __init__(self, n):
+        self.n = n
+        self.vertices = range(2**n)
+        self.full = (1 << len(self.vertices)) - 1
+        self.halves = [sum(1 << v for v in self.vertices if (v >> i) & 1)
+                       for i in range(n)]
+        self.faces = [self.full]
+        for half in self.halves:
+            self.faces += ([x & half for x in self.faces] +
+                           [x & ~half for x in self.faces])
+        self.faces.sort(key=int.bit_count)
+        self.splits = {x: [(x & h, x & ~h) for h in self.halves if x & h and x & ~h]
+                       for x in self.faces}
+        self.excluded = [sum(1 << v for v in self.vertices if not self.assignment(v) & c)
+                         for c in range(4**n)]
+
+    def assignment(self, v):
+        """One bit per signed literal, with positive literals at odd indices."""
+        return sum(1 << (2*i + ((v >> i) & 1)) for i in range(self.n))
+
+    def mask(self, pattern):
+        return sum(1 << v for v in self.vertices if all(
+            c == '*' or c == b for c, b in zip(pattern, f"{v:0{self.n}b}", strict=True)
+        ))
+
+    def resolvents(self, x, y):
+        """Ignore tautological resolvents, which have no falsifying assignments."""
+        for i, half in enumerate(self.halves):
+            a, b = (x, y) if x & half else (y, x)
+            if a & half == a and b & half == 0:
+                distance = 1 << i
+                common = a & (b << distance)
+                if common:
+                    yield common | (common >> distance)
+
+    def weights(self, faces):
+        """Count the fewest decision tree leaves needed on each face."""
+        table = {0: 0}
+        for x in self.faces:
+            if any(x & ~y == 0 for y in faces):
+                table[x] = 1
+            else:
+                table[x] = min(table[a] + table[b] for a, b in self.splits[x])
+        return table
+
+    def packings(self, inputs):
+        """Bit masks of compatible choices of one private vertex per input."""
+        private = [
+            [1 << v for v in self.vertices if (x >> v) & 1
+             and sum((y >> v) & 1 for y in inputs) == 1]
+            for x in inputs
+        ]
+        choices = [sum(t) for t in product(*private)]
+        valid = {x: sum(1 << j for j, w in enumerate(choices) if (w & x).bit_count() <= 1)
+                 for x in self.faces}
+        return choices, valid
 
 
-def assignment(v):
-    """Lean uses one bit per signed literal, with positive literals at odd indices."""
-    return sum(1 << (2*i + ((v >> i) & 1)) for i in range(4))
-
-
-def excluded(code):
-    return sum(1 << v for v in VERTICES if not assignment(v) & code)
-
-
-EXCLUDED = [excluded(c) for c in range(256)]
-
-
-def resolvents(x, y):
-    """Ignore tautological resolvents, which have no falsifying assignments."""
-    for i, half in enumerate(HALVES):
-        a, b = (x, y) if x & half else (y, x)
-        if a & half == a and b & half == 0:
-            distance = 1 << i
-            common = a & (b << distance)
-            if common:
-                yield common | (common >> distance)
-
-
-def weights(faces):
-    """Count the fewest decision tree leaves needed on each face."""
-    table = {0: 0}
-    for x in FACES:
-        if any(x & ~y == 0 for y in faces):
-            table[x] = 1
-        else:
-            table[x] = min(table[a] + table[b] for a, b in SPLITS[x])
-    return table
-
-
-def groups(inputs, depth):
+def groups(cube, inputs, depth):
     """Greedily group prefixes that admit a common packing and weight table."""
     prefixes = {frozenset()}
     for _ in range(depth):
         prefixes |= {
             p | {r} for p in prefixes
             for x, y in combinations(inputs + sorted(p), 2)
-            for r in resolvents(x, y)
+            for r in cube.resolvents(x, y)
         }
 
     def maximal(p):
@@ -69,18 +84,7 @@ def groups(inputs, depth):
             x != y and x & ~y == 0 for y in p | set(inputs)
         ))
 
-    # Each input must have a private vertex. Packings choose one such
-    # vertex per input and must also stay valid for the derived clauses.
-    private = [
-        [1 << v for v in VERTICES if (x >> v) & 1
-         and sum((y >> v) & 1 for y in inputs) == 1]
-        for x in inputs
-    ]
-    packings = [sum(t) for t in product(*private)]
-    valid = {
-        x: sum(1 << j for j, w in enumerate(packings) if (w & x).bit_count() <= 1)
-        for x in FACES
-    }
+    packings, valid = cube.packings(inputs)
 
     def feasible(p):
         bits = (1 << len(packings)) - 1
@@ -95,15 +99,15 @@ def groups(inputs, depth):
         for p in todo[1:]:
             if p <= g:
                 continue
-            if feasible(g | p) and weights(inputs + sorted(g | p))[FULL] > len(inputs):
+            if feasible(g | p) and cube.weights(inputs + sorted(g | p))[cube.full] > len(inputs):
                 g |= p
             else:
                 rest.append(p)
         bits = feasible(g)
-        table = weights(inputs + sorted(g))
-        assert bits and table[FULL] > len(inputs)
+        table = cube.weights(inputs + sorted(g))
+        assert bits and table[cube.full] > len(inputs)
         chosen = packings[(bits & -bits).bit_length() - 1]
-        yield [assignment(v) for v in VERTICES if (chosen >> v) & 1], table
+        yield [cube.assignment(v) for v in cube.vertices if (chosen >> v) & 1], table
         todo = rest
 
 
@@ -115,19 +119,15 @@ def chunks(db):
 
 
 def generate(name, patterns, depth):
-    def mask(s):
-        return sum(1 << v for v in VERTICES if all(
-            c == '*' or c == b for c, b in zip(s, f"{v:04b}", strict=True)
-        ))
-
-    inputs = [mask(s) for s in patterns.split()]
-    codes = [EXCLUDED.index(x) for x in inputs]
-    samples = list(groups(inputs, depth))
+    cube = Cube(4)
+    inputs = [cube.mask(s) for s in patterns.split()]
+    codes = [cube.excluded.index(x) for x in inputs]
+    samples = list(groups(cube, inputs, depth))
     db = 0
     pairs = []
     for j, (packing, table) in enumerate(samples):
         rank = 0
-        for c, face in enumerate(EXCLUDED):
+        for c, face in enumerate(cube.excluded):
             assert table[face] < 16
             rank |= table[face] << (4*c)
             if table[face] <= 1:
@@ -152,7 +152,7 @@ def db : Nat :=
   {chunks(db)}
 
 set_option maxHeartbeats 60000000 in
-theorem good : Trusted db samples {k} := by decide +kernel
+theorem good : Trusted 4 db samples {k} := by decide +kernel
 
 set_option maxHeartbeats 40000000 in
 set_option maxRecDepth 8192 in

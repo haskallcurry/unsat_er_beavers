@@ -26,4 +26,7 @@ example : B 5 8 = 11 := exact_of_bounds (by decide)
 example : B 6 8 = 11 := exact_of_bounds (by decide)
 example (n : Nat) (hn : 4 ≤ n) : B n 8 = 11 := B_eight hn
 
+example : 13 ≤ B 5 9 := Certificate.Nine.lower
+example : 20 ≤ B 6 16 := (bounds 6 16).1
+
 end Beavers

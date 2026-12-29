@@ -96,7 +96,19 @@ private theorem replay_empty {F G H r} (d : Derive F G r 0) (a : empty ∈ G) (f
   · exact False.elim n
   · exact ⟨J,t,C,p,c,s,l⟩
 
-private theorem no_gate {H S G r x y z} (d : Derive S G r 0) (a : empty ∈ G)
+/-- A tautological first line can be omitted from an ordinary proof.
+A later use of that line can be replaced by a subclause. -/
+theorem drop_taut {F G C r} (d : Derive (C :: F) G r 0) (a : empty ∈ G)
+    (h : ∃ i, C (i,true) ∧ C (i,false)) : Prove F empty r := by
+  apply replay_empty d a (fun j l => j = l)
+  · intro D m
+    rcases List.mem_cons.mp m with rfl | m
+    · obtain ⟨i,p,q⟩ := h
+      exact Or.inl ⟨i,⟨_,p,rfl⟩,⟨_,q,rfl⟩⟩
+    · exact Or.inr ⟨D,m,fun l p => ⟨l,p,rfl⟩⟩
+  · exact fun i => Or.inl ⟨i,fun _ _ e => e.symm⟩
+
+theorem no_gate {H S G r x y z} (d : Derive S G r 0) (a : empty ∈ G)
     (sub : S ⊆ gates x y z ++ H) (fresh : ¬ Uses H z) (u : z ≠ x) (v : z ≠ y)
     (no : ¬ Prove H empty r) : (gates x y z).Nodup ∧ gates x y z ⊆ S := by
   let A := clause [(z,false),(x,true),(y,true)]
@@ -158,7 +170,7 @@ private theorem no_gate {H S G r x y z} (d : Derive S G r 0) (a : empty ∈ G)
   change [A,X,Y].Nodup ∧ [A,X,Y] ⊆ S
   simp [ax,ay,xy,main,b,c]
 
-private theorem last_gate {F G r e} (d : Derive F G r (e+1)) :
+theorem last_gate {F G r e} (d : Derive F G r (e+1)) :
     ∃ H a b x y z, Derive F H a e ∧ ¬ Uses H z ∧ z ≠ x ∧ z ≠ y ∧
       Derive (gates x y z ++ H) G b 0 ∧ r = a+b := by
   generalize he : e+1 = t at d
@@ -171,12 +183,17 @@ private theorem last_gate {F G r e} (d : Derive F G r (e+1)) :
     obtain ⟨H,a,t,x,y,z,d,f,u,v,h,rfl⟩ := ih he
     exact ⟨H,a,t+1,x,y,z,d,f,u,v,h.res c b p q,rfl⟩
 
-private theorem replay_core {F G r} (d : Derive F G r 0) (L : CNF) (sub : L ⊆ G) :
+/-- Trace the requested lines back to input lines. At equality in the
+support bound there are no repeated lines to merge, so a subadditive
+weight cannot increase. -/
+theorem replay_weight {F G r} (d : Derive F G r 0) (L : CNF) (sub : L ⊆ G)
+    (w : Clause → Nat) (add : ∀ C D i, w (resolve C D i) ≤ w C + w D) :
     ∃ S : CNF, S ⊆ F ∧ S.length ≤ L.length + r ∧
+      (S.length = L.length + r → (L.map w).sum ≤ (S.map w).sum) ∧
       ∃ J t, Derive S J t 0 ∧ L ⊆ J ∧ t ≤ r := by
   generalize he : 0 = e at d
   induction d generalizing L with
-  | start => exact ⟨L,sub,by omega,L,0,.start,List.Subset.refl _,by omega⟩
+  | start => exact ⟨L,sub,by omega,fun _ => Nat.le_refl _,L,0,.start,List.Subset.refl _,by omega⟩
   | ext => contradiction
   | @res G r e C D i _ c b p q ih =>
     let R := resolve C D i
@@ -195,23 +212,39 @@ private theorem replay_core {F G r} (d : Derive F G r 0) (L : CNF) (sub : L ⊆ 
       have inc : L ⊆ R :: T := by
         intro E m
         by_cases eq : E = R <;> simp [T,m,eq]
-      obtain ⟨S,h,k,J,a,f,s,t⟩ := ih (C :: D :: T) (by simp [List.cons_subset,c,b,ht]) he
+      obtain ⟨S,h,k,wk,J,a,f,s,t⟩ := ih (C :: D :: T) (by simp [List.cons_subset,c,b,ht]) he
       simp only [List.cons_subset,List.length_cons] at s k
-      exact ⟨S,h,by omega,_,_,f.res s.1 s.2.1 p q,List.Subset.trans inc
+      refine ⟨S,h,by omega,?_,_,_,f.res s.1 s.2.1 p q,List.Subset.trans inc
         (List.cons_subset_cons _ s.2.2),by omega⟩
+      intro eq
+      have bound := wk (by simp only [List.length_cons]; omega)
+      obtain ⟨P,Q,u⟩ := List.mem_iff_append.mp hr
+      have ht : T = (P ++ Q).filter (fun E => decide (E ≠ R)) := by
+        unfold T; rw [u]; simp
+      have tEq : T = P ++ Q := by
+        have len : (P ++ Q).length ≤ T.length := by
+          simp only [u,List.length_cons,List.length_append] at eq ⊢
+          omega
+        rw [ht] at len ⊢
+        exact List.filter_sublist.eq_of_length_le len
+      have step : w R ≤ w C + w D := add _ _ _
+      rw [u]
+      simp only [tEq,List.map_append,List.map_cons,List.sum_append,List.sum_cons] at bound ⊢
+      omega
     · have h : L ⊆ G := fun _ a => (List.mem_cons.mp (sub a)).resolve_left
         (by rintro rfl; contradiction)
-      obtain ⟨S,j,k,J,a,f,s,t⟩ := ih L h he
-      exact ⟨S,j,by omega,J,a,f,s,by omega⟩
+      obtain ⟨S,j,k,_,J,a,f,s,t⟩ := ih L h he
+      exact ⟨S,j,by omega,by intro; omega,J,a,f,s,by omega⟩
 
-private theorem extra {F W G r e} (h : Packing F W) (d : Derive F G r e)
+theorem extra {F W G r e} (h : Packing F W) (d : Derive F G r e)
     (a : empty ∈ G) :
-    (∃ J t, Derive F J t 0 ∧ empty ∈ J ∧ t ≤ r) ∨ W.length+3 ≤ r+e := by
+    (∃ J t, Derive F J t 0 ∧ empty ∈ J ∧ t ≤ r) ∨ (W.length+2 ≤ r ∧ 1 ≤ e) := by
   induction e generalizing G r with
   | zero => exact Or.inl ⟨_,_,d,a,by omega⟩
   | succ e ih =>
     obtain ⟨H,b,k,x,y,z,prev,f,u,v,last,rfl⟩ := last_gate d
-    obtain ⟨S,sub,l,J,t,p,s,q⟩ := replay_core last [empty] (by simpa)
+    obtain ⟨S,sub,l,_,J,t,p,s,q⟩ := replay_weight last [empty] (by simpa)
+      (fun _ => 0) (by intros; decide)
     have m := s (List.mem_cons_self (a := empty))
     by_cases simple : Prove H empty t
     · obtain ⟨M,j,C,g,c,w,le⟩ := simple

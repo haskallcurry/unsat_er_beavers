@@ -9,80 +9,102 @@ open Classical
 def Weight (F : CNF) (w : Clause → Nat) :=
   (∀ C ∈ F, w C ≤ 1) ∧ ∀ C D i, w (resolve C D i) ≤ w C + w D
 
-private theorem need {F G r e W} (pk : Packing F W) (d : Derive F G r e)
-    {L : CNF} (s : L ⊆ G) (u : Unsat L) : W.length ≤ L.length + r := by
-  obtain ⟨S,h,t,f⟩ := d.support L s
-  apply Nat.le_trans _ t
-  apply pk.size h
-  intro v m
-  obtain ⟨x,g⟩ := f v m
-  exact u x g
-
-private theorem tight {F G r W w} (pk : Packing F W) (h : Weight F w) (d : Derive F G r 0)
-    (L : CNF) (s : L ⊆ G) (u : Unsat L) (t : L.length+r ≤ W.length) :
-    (L.map w).sum ≤ W.length := by
-  generalize he : 0 = e at d
-  induction d generalizing L with
-  | start =>
-    have aux (T : CNF) (sub : T ⊆ F) : (T.map w).sum ≤ T.length := by
-      induction T with
-      | nil => simp
-      | cons C T ih =>
-        obtain ⟨c,m⟩ := List.cons_subset.mp sub
-        have := h.1 C c
-        have := ih m
-        simp only [List.map_cons,List.sum_cons,List.length_cons]; omega
-    exact Nat.le_trans (aux L s) t
-  | ext => contradiction
-  | @res G r _ C D i prev c b _ _ ih =>
-    let R := resolve C D i
-    by_cases hr : R ∈ L
-    · obtain ⟨P,Q,eq⟩ := List.mem_iff_append.mp hr
-      have nd : R ∉ P ++ Q := by
-        intro a
-        have m : P ++ Q ⊆ R :: G := by
-          intro X x
-          apply s; rw [eq]
-          simp at x ⊢; grind
-        have uns : Unsat (P ++ Q) := by
-          intro v p
-          apply u v
-          intro X x
-          apply p
-          rw [eq] at x
-          simp at x a ⊢; grind
-        have := need pk (prev.res c b (i := i) (by assumption) (by assumption)) m uns
-        simp only [eq,List.length_append,List.length_cons] at t this
-        omega
-      have m : P ++ Q ⊆ G := by
-        intro X x
-        have a : X ∈ L := by rw [eq]; simp at x ⊢; grind
-        exact (List.mem_cons.mp (s a)).resolve_left (by rintro rfl; contradiction)
-      have uns : Unsat (C :: D :: (P ++ Q)) := by
-        intro v p
-        apply u v
-        intro X x
-        by_cases z : X = R
-        · rw [z]; exact sat_resolve i (p C (by simp)) (p D (by simp))
-        · apply p
-          rw [eq] at x
-          simp at x ⊢; grind
-      have a := ih (C :: D :: (P ++ Q)) (by simp [List.cons_subset,c,b,m]) uns
-        (by simp only [eq,List.length_append,List.length_cons] at t ⊢; omega) he
-      have step : w R ≤ w C + w D := h.2 C D i
-      rw [eq]
-      simp only [List.map_append,List.map_cons,List.sum_append,List.sum_cons] at a ⊢
-      omega
-    · exact ih L (fun _ m => (List.mem_cons.mp (s m)).resolve_left
-        (by rintro rfl; contradiction)) u (by omega) he
-
 theorem tight_lower {F G r W w} (pk : Packing F W) (h : Weight F w)
     (hi : W.length < w empty) (d : Derive F G r 0) (a : empty ∈ G) : W.length ≤ r := by
   apply Nat.le_of_not_gt
   intro lt
-  have t := tight pk h d [empty] (by simpa) (by simp [Unsat,Models,Sat,empty])
-    (by simp; omega)
-  simp at t
+  obtain ⟨S,sub,l,q,J,t,p,s,b⟩ := replay_weight d [empty] (by simpa) w h.2
+  have u := sound (F := S) (k := t) ⟨_,_,_,p,s List.mem_cons_self,by omega⟩
+  have := pk.size sub u
+  simp only [List.length_cons,List.length_nil] at l q
+  have e := q (by omega)
+  simp at e
+  have bound (T : CNF) (m : T ⊆ F) : (T.map w).sum ≤ T.length := by
+    induction T with
+    | nil => simp
+    | cons C T ih =>
+      have := ih (List.cons_subset.mp m).2
+      have := h.1 C (List.cons_subset.mp m).1
+      rw [List.map_cons,List.sum_cons,List.length_cons]; omega
+  have := bound S sub
   omega
+
+/-- A weight obstruction to a read-once proof with one OR introduction. -/
+def GateWeight (F : CNF) (k : Nat) :=
+  ∀ x y z, ¬ Uses F z → z ≠ x → z ≠ y →
+    ∃ w, Weight F w ∧ k < w empty ∧ ∀ C ∈ gates x y z, w C = 0
+
+private theorem one_gate {F W G r x y z} (pk : Packing F W) (special : GateWeight F W.length)
+    (fresh : ¬ Uses F z) (u : z ≠ x) (v : z ≠ y)
+    (d : Derive (gates x y z ++ F) G r 0) (a : empty ∈ G) (l : r ≤ W.length+2) :
+    Prove F empty r := by
+  obtain ⟨w,h,hi,zero⟩ := special x y z fresh u v
+  obtain ⟨S,sub,b,q,J,t,p,s,le⟩ := replay_weight d [empty] (by simpa) w h.2
+  have m := s (List.mem_cons_self (a := empty))
+  by_cases simple : Prove F empty t
+  · exact simple.mono le
+  obtain ⟨nd,all⟩ := no_gate p m sub fresh u v simple
+  let T := S.filter fun C => decide (C ∈ F)
+  let U := S.filter fun C => decide (C ∉ F)
+  have gs : gates x y z ⊆ U := by
+    intro C c
+    refine List.mem_filter.mpr ⟨all c,decide_eq_true ?_⟩
+    intro b
+    apply fresh
+    simp [gates] at c
+    rcases c with rfl | rfl | rfl
+    · exact ⟨_,b,false,by simp [clause]⟩
+    · exact ⟨_,b,true,by simp [clause]⟩
+    · exact ⟨_,b,true,by simp [clause]⟩
+  have split (L : CNF) : (L.filter (fun C => decide (C ∈ F))).length +
+      (L.filter (fun C => decide (C ∉ F))).length = L.length := by
+    induction L with
+    | nil => rfl
+    | cons C L r => by_cases b : C ∈ F <;> simp [b] at r ⊢ <;> omega
+  have three : 3 ≤ U.length := nd.length_le_of_subset gs
+  have eq : T.length + U.length = S.length := split S
+  have unsat : Unsat T := by
+    intro a ha
+    apply sound (F := S) (k := t) ⟨_,_,_,p,m,by omega⟩ (setVar a z (a x || a y))
+    intro C c
+    rcases List.mem_append.mp (sub c) with i | i
+    · exact sat_gates a u v C i
+    · exact sat_set (ha C (by simp [T,c,i])) (fun b t => fresh ⟨C,i,b,t⟩)
+  have := pk.size (S := T) (fun _ m => of_decide_eq_true (List.mem_filter.mp m).2) unsat
+  simp only [List.length_cons,List.length_nil] at b q
+  have e := q (by omega)
+  simp at e
+  have sum (L : CNF) (m : L ⊆ gates x y z ++ F) :
+      (L.map w).sum ≤ (L.filter fun C => decide (C ∈ F)).length := by
+    induction L with
+    | nil => simp
+    | cons C L ih =>
+      obtain ⟨c,m⟩ := List.cons_subset.mp m
+      have := ih m
+      by_cases hit : C ∈ F
+      · have := h.1 C hit; simp [hit]; omega
+      · simp [hit,zero C ((List.mem_append.mp c).resolve_right hit)]; omega
+  have : (S.map w).sum ≤ T.length := sum S sub
+  omega
+
+theorem ordinary_or_four {F k W} (p : Refutes F k) (h : Packing F W)
+    (gate : GateWeight F W.length) :
+    (∃ G r, Derive F G r 0 ∧ empty ∈ G ∧ r ≤ k) ∨ W.length + 4 ≤ k := by
+  obtain ⟨G,r,e,d,a,l⟩ := p
+  rcases extra h d a with ⟨J,t,f,s,b⟩ | cost
+  · exact Or.inl ⟨J,t,f,s,by omega⟩
+  by_cases big : W.length+4 ≤ k
+  · exact Or.inr big
+  have ee : e = 0+1 := by omega
+  rw [ee] at d
+  obtain ⟨H,j,t,x,y,z,prev,fresh,u,v,last,eq⟩ := last_gate d
+  have f : ¬ Uses F z := fun ⟨C,c,b,p⟩ => fresh ⟨C,prev.subset c,b,p⟩
+  obtain ⟨M,g,s⟩ := prev.weaken (H := gates x y z ++ F) (List.subset_append_right _ _)
+  have inc : gates x y z ++ H ⊆ M :=
+    List.append_subset.mpr ⟨List.Subset.trans (List.subset_append_left _ _) g.subset,s⟩
+  obtain ⟨N,w,n⟩ := last.weaken inc
+  obtain ⟨P,i,C,p,c,b,bound⟩ := one_gate h gate f u v (g.trans w) (n a) (by omega)
+  have e : C = empty := funext fun l => propext ⟨b l,False.elim⟩
+  exact Or.inl ⟨P,i,p,e ▸ c,by omega⟩
 
 end Beavers

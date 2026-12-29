@@ -1,6 +1,7 @@
 import Beavers.Domination
 import Beavers.Profile
 import Beavers.Eight
+import Beavers.Nine
 import Beavers.Seven
 import Beavers.Restriction
 
@@ -107,25 +108,32 @@ theorem cycleBound_le (n m t) : cycleBound n m t ≤ B n m := by
     omega
   · exact Nat.zero_le _
 
-/-- The irreducible matching on the four-dimensional cube, optionally lifted. -/
-def matchingBound (n m : Nat) :=
-  if 4 ≤ n ∧ 8 ≤ m then 11 + min (m-8) (2^n-16) else 0
+/-- Lift a concrete witness at (v,c) using any spare variables and clauses. -/
+def witnessBound (v c cost n m : Nat) :=
+  if v ≤ n ∧ c ≤ m then cost + min (m-c) (2^n-2^v) else 0
 
-theorem matchingBound_le (n m) : matchingBound n m ≤ B n m := by
-  unfold matchingBound
+theorem witnessBound_le {v c cost} (a : 0 < c) (t : cost ≤ B v c) (n m) :
+    witnessBound v c cost n m ≤ B n m := by
+  unfold witnessBound
   split
   · rename_i h
-    let k := min (m-8) (2^n-16)
-    have p : 16 ≤ 2^n := Nat.pow_le_pow_right (by decide : 0 < 2) h.1
-    have a := B_extend (n := 4) (m := 8) (k := k) (by decide) h.1 (by unfold k; omega)
-    have b := B_mono (n := n) (n' := n) (m := 8+k) (m' := m) (by omega) (by unfold k; omega)
-    have := Certificate.Eight.lower
-    change 11+k ≤ _
+    let k := min (m-c) (2^n-2^v)
+    have p : 2^v ≤ 2^n := Nat.pow_le_pow_right (by decide) h.1
+    have e := B_extend (n := v) (m := c) (k := k) a h.1 (by unfold k; omega)
+    have b := B_mono (n := n) (n' := n) (m := c+k) (m' := m) (by omega) (by unfold k; omega)
+    change cost+k ≤ _
     omega
   · exact Nat.zero_le _
 
+/-- The irreducible matching on the four-dimensional cube, optionally lifted. -/
+def matchingBound := witnessBound 4 8 11
+
+theorem matchingBound_le (n m) : matchingBound n m ≤ B n m :=
+  witnessBound_le (by decide) Certificate.Eight.lower n m
+
 def initialBound (n m : Nat) :=
-  if n = 4 ∧ m = 7 then 8 else max (matchingBound n m) (min m (2^n)-1)
+  if n = 4 ∧ m = 7 then 8
+  else max (witnessBound 5 9 13 n m) (max (matchingBound n m) (min m (2^n)-1))
 
 theorem initialBound_le (n m) : initialBound n m ≤ B n m := by
   unfold initialBound
@@ -133,7 +141,8 @@ theorem initialBound_le (n m) : initialBound n m ≤ B n m := by
   · rename_i h
     obtain ⟨rfl,rfl⟩ := h
     exact Certificate.Seven.lower
-  · exact Nat.max_le.mpr ⟨matchingBound_le n m,B_lower n m⟩
+  · exact Nat.max_le.mpr ⟨witnessBound_le (by decide) Certificate.Nine.lower n m,
+      Nat.max_le.mpr ⟨matchingBound_le n m,B_lower n m⟩⟩
 
 def lower (n m : Nat) : Nat :=
   ((List.range n).map (cycleBound n m)).foldr max (initialBound n m)

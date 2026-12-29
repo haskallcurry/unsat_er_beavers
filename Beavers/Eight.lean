@@ -117,7 +117,7 @@ def db : Nat :=
     0xffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff))))))))))))))))))))
 
 set_option maxHeartbeats 60000000 in
-theorem good : Trusted db samples 8 := by decide +kernel
+theorem good : Trusted 4 db samples 8 := by decide +kernel
 
 set_option maxHeartbeats 40000000 in
 set_option maxRecDepth 8192 in
