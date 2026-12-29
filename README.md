@@ -6,25 +6,25 @@
 
 A single number is exact. A range gives inclusive lower and upper bounds. For example, **B(4, 6) = 7** and **9 ≤ B(5, 7) ≤ 11**.
 
-**m** = clause budget (rows), **n** = variable budget (columns).
+**m** = clause budget (rows), **n** = variable budget (columns). A blank cell repeats an earlier budget under the convention $m>2^n$, $n\ge m$, or $m\ge4$ and $n\ge m-1$.
 
 | m/n | 1 | 2 | 3 | 4 | 5 | 6 |
 | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 2 | 1 | 1 | 1 | 1 | 1 | 1 |
-| 3 | 1 | 2 | 2 | 2 | 2 | 2 |
-| 4 | 1 | 3 | 3 | 3 | 3 | 3 |
-| 5 | 1 | 3 | 5 | 5 | 5 | 5 |
-| 6 | 1 | 3 | 5 | 7 | 7 | 7 |
-| 7 | 1 | 3 | 6 | 7–10 | 9–11 | 9–11 |
-| 8 | 1 | 3 | 7 | 8–11 | 9–15 | 11–15 |
-| 9 | 1 | 3 | 7 | 9–11 | 10–19 | 11–23 |
-| 10 | 1 | 3 | 7 | 10–11 | 11–21 | 12–31 |
-| 11 | 1 | 3 | 7 | 11 | 12–22 | 13–34 |
-| 12 | 1 | 3 | 7 | 12 | 13–23 | 14–39 |
-| 13 | 1 | 3 | 7 | 13 | 14–23 | 15–41 |
-| 14 | 1 | 3 | 7 | 13 | 15–23 | 16–44 |
-| 15 | 1 | 3 | 7 | 14 | 16–25 | 17–45 |
-| 16 | 1 | 3 | 7 | 15 | 17–25 | 18–47 |
+| 2 | 1 |  |  |  |  |  |
+| 3 |  | 2 |  |  |  |  |
+| 4 |  | 3 |  |  |  |  |
+| 5 |  |  | 5 |  |  |  |
+| 6 |  |  | 5 | 7 |  |  |
+| 7 |  |  | 6 | 7–10 | 9–11 |  |
+| 8 |  |  | 7 | 8–11 | 9–15 | 11–15 |
+| 9 |  |  |  | 9–11 | 10–19 | 11–23 |
+| 10 |  |  |  | 10–11 | 11–21 | 12–31 |
+| 11 |  |  |  | 11 | 12–22 | 13–34 |
+| 12 |  |  |  | 12 | 13–23 | 14–39 |
+| 13 |  |  |  | 13 | 14–23 | 15–41 |
+| 14 |  |  |  | 13 | 15–23 | 16–44 |
+| 15 |  |  |  | 14 | 16–25 | 17–45 |
+| 16 |  |  |  | 15 | 17–25 | 18–47 |
 
 The table comes from `lake exe bounds --table`. [Beavers.bounds](Beavers/Bounds.lean) proves that the two computed endpoints enclose B for all inputs.
 
