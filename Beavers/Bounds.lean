@@ -1,5 +1,5 @@
 import Beavers.BudgetBounds
-import Beavers.ExactCycle
+import Beavers.TwinCycle
 import Beavers.FourNine
 import Beavers.FourTen
 import Beavers.FiveEight
@@ -45,6 +45,17 @@ theorem cycleBound_le (n m v) : cycleBound n m v ≤ B n m := by
     exact witnessBound_le ok (Nat.le_of_eq (B_two h).symm) n m
   · exact Nat.zero_le _
 
+def twinBound (n m v : Nat) :=
+  if 4 ≤ v then witnessBound v (v+4) (2*v + 2*(v/2) - 3) n m else 0
+
+theorem twinBound_le (n m v : Nat) : twinBound n m v ≤ B n m := by
+  unfold twinBound
+  split
+  · rename_i h
+    have ok := (TwinCycle.eligible (n := v) (k := v/2) (by omega) (by omega)).feasible
+    exact witnessBound_le ok (B_twin_cycle h) n m
+  · exact Nat.zero_le _
+
 /-- A concrete lower bound at exact dimensions, together with the
 proof which justifies using it anywhere in the table. -/
 structure Witness where
@@ -79,7 +90,7 @@ theorem initialBound_le {n m} (ok : feasible n m) : initialBound n m ≤ B n m :
 
 def lower (n m : Nat) : Nat :=
   if feasible n m then
-    ((List.range (n+1)).map (cycleBound n m)).foldr max (initialBound n m)
+    ((List.range (n+1)).map fun v => max (cycleBound n m v) (twinBound n m v)).foldr max (initialBound n m)
   else 0
 
 def upper (n m : Nat) :=
@@ -94,14 +105,14 @@ theorem bounds (n m) : lower n m ≤ B n m ∧ B n m ≤ upper n m := by
   by_cases ok : feasible n m
   · simp only [lower,upper,ok,↓reduceIte]
     constructor
-    · suffices aux : ∀ L : List Nat, (L.map (cycleBound n m)).foldr max (initialBound n m) ≤ B n m
+    · suffices aux : ∀ L : List Nat, (L.map fun v => max (cycleBound n m v) (twinBound n m v)).foldr max (initialBound n m) ≤ B n m
         from aux _
       intro L
       induction L with
       | nil => exact initialBound_le ok
       | cons t L ih =>
         simp only [List.map_cons,List.foldr_cons]
-        exact Nat.max_le.mpr ⟨cycleBound_le n m t,ih⟩
+        exact Nat.max_le.mpr ⟨Nat.max_le.mpr ⟨cycleBound_le n m t,twinBound_le n m t⟩,ih⟩
     · split
       · subst m; exact Nat.le_of_eq (B_one n)
       split

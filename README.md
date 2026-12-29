@@ -19,12 +19,12 @@ Every entry is verified in Lean. A single number is exact. A range gives inclusi
 | 8 |  |  | 7 | 11 | 10 | 11 | 7 |  |  |  |  |  |
 | 9 |  |  |  | 11 | 13 | 13 | 13 | 8 |  |  |  |  |
 | 10 |  |  |  | 11 | 15 | 15–20 | 15–18 | 15 | 9 |  |  |  |
-| 11 |  |  |  | 11 | 15–20 | 16–23 | 16–25 | 16–23 | 17 | 10 |  |  |
-| 12 |  |  |  | 12 | 15–23 | 17–27 | 17–32 | 17–32 | 17–31 | 19 | 11 |  |
-| 13 |  |  |  | 13 | 16–23 | 18–32 | 18–41 | 18–44 | 18–39 | 19–35 | 21 | 12 |
-| 14 |  |  |  | 13 | 17–23 | 19–37 | 19–48 | 19–53 | 19–56 | 20–52 | 21–39 | 23 |
-| 15 |  |  |  | 14 | 18–25 | 20–41 | 20–53 | 20–67 | 20–77 | 21–71 | 22–61 | 23–43 |
-| 16 |  |  |  | 15 | 19–25 | 21–47 | 21–61 | 21–83 | 21–89 | 22–96 | 23–88 | 24–75 |
+| 11 |  |  |  | 11 | 15–20 | 16–23 | 17–25 | 16–23 | 17 | 10 |  |  |
+| 12 |  |  |  | 12 | 15–23 | 17–27 | 17–32 | 21–32 | 17–31 | 19 | 11 |  |
+| 13 |  |  |  | 13 | 16–23 | 18–32 | 18–41 | 21–44 | 23–39 | 19–35 | 21 | 12 |
+| 14 |  |  |  | 13 | 17–23 | 19–37 | 19–48 | 21–53 | 23–56 | 27–52 | 21–39 | 23 |
+| 15 |  |  |  | 14 | 18–25 | 20–41 | 20–53 | 21–67 | 24–77 | 27–71 | 29–61 | 23–43 |
+| 16 |  |  |  | 15 | 19–25 | 21–47 | 21–61 | 22–83 | 25–89 | 27–96 | 29–88 | 33–75 |
 
 The command `lake exe bounds --table` prints this table. [Beavers.bounds](Beavers/Bounds.lean) proves that the endpoints enclose B, and [feasible_iff](Beavers/Number.lean) proves the blank-cell rule. The certificate checks run in the Lean kernel.
 
@@ -58,6 +58,7 @@ example : B 6 9 = 13 := B_six_nine
 example : B 5 10 = 15 := B_five_ten
 example : B 5 10 ≤ B 5 11 := B_mono_clauses (by decide) (by decide)
 example (n : Nat) : B n 9 ≤ 13 := B_nine_upper n
+example : 33 ≤ B 12 16 := B_twin_cycle (n := 12) (by decide)
 example : B 20 23 ≤ 75 := B_linear (k := 2) (by decide) (by decide)
 example : ¬ ∃ F, Eligible 4 17 F := by rw [← feasible_iff]; decide
 example (n : Nat) (h : 3 ≤ n) : B n (2^n - 3) = 2^n - 3 :=
@@ -91,7 +92,13 @@ $$
 B(n,m)\le 2^k(n+1-k)-1.
 $$
 
-For example, $B(n,n+3)\le4n-5$ for $n\ge2$, and $B(n,n+4)\le8n-17$ for $n\ge3$. The CLI also uses this bound beyond the table.
+For example, $B(n,n+3)\le4n-5$ for $n\ge2$. For $n\ge4$, [two disjoint cycles](Beavers/TwinCycle.lean) give a lower bound as well.
+
+$$
+2n+2\lfloor n/2\rfloor-3 \le B(n,n+4) \le 8n-17.
+$$
+
+The CLI also uses these bounds beyond the table.
 
 | Hypotheses | Exact value | Lean theorem |
 | --- | --- | --- |
@@ -128,6 +135,16 @@ This gives $n$ steps for $m=n+1$ and $2n-1$ for $m=n+2$. [Core.lean](Beavers/Cor
 Take the three implications $x\to y$, $y\to z$, $z\to x$ and the clauses $x\lor y\lor z$ and $\neg x\lor\neg y\lor\neg z$. The implications force equality, and the two wide clauses exclude both constant assignments.
 
 On a directed cycle of $d\ge2$ variables, this construction has $d+2$ clauses and minimum ER cost **exactly $2d-1$**. Resolving around the cycle reduces each wide clause to a unit in $d-1$ steps. One final resolution closes the proof. For the lower bound, every introduction is satisfied by both constant assignments. Each resolution can remove at most one variable from the literals common to all positive clauses or to all negative clauses. Only the empty clause can make progress on both sides at once. See [Polarity.lean](Beavers/Polarity.lean), [Cycle.lean](Beavers/Cycle.lean) and [ExactCycle.lean](Beavers/ExactCycle.lean).
+
+### Two cycles and four extra clauses
+
+Split the variables into two groups of sizes $a=\lfloor n/2\rfloor$ and $n-a$. Put a directed implication cycle on each group. Each cycle must be constant, so four assignments remain. Add four clauses of width $n$ excluding them individually. Every implication is essential too. If one edge is missing, a nonconstant assignment on that cycle can violate only the missing edge.
+
+[Distance.lean](Beavers/Distance.lean) charges each resolution to the first assignment in a list that falsifies its conclusion. For a fixed assignment, track the literals common to all clauses it falsifies. A resolution can remove at most one. A new OR gate preserves them because the assignment extends to satisfy all three gate clauses.
+
+Start with the all-zero assignment. It needs $n$ charges to reach the empty clause. A later assignment at Hamming distance at least $d$ from each earlier one needs at least $d-1$ charges of its own. Until then, each newly falsified clause still has a literal distinguishing it from each earlier assignment. This works even if the distinguishing literals differ for each pair.
+
+Order the four assignments as $00,11,01,10$, with one bit per cycle. The charges total at least $n+(n-1)+2(a-1)$. For two six-variable cycles this gives $B(12,16)\ge33$. See [B_twin_cycle](Beavers/TwinCycle.lean).
 
 ### Seven clauses
 

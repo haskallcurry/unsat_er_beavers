@@ -34,6 +34,8 @@ example : 15 ≤ B 7 10 := (bounds 7 10).1
 example : 15 ≤ B 5 11 := (bounds 5 11).1
 example : B 12 13 = 12 := exact_of_bounds (by decide)
 example : B 12 14 = 23 := exact_of_bounds (by decide)
+example : 33 ≤ B 12 16 := B_twin_cycle (n := 12) (by decide)
+example : 33 ≤ B 12 16 := (bounds 12 16).1
 example : 21 ≤ B 6 16 := (bounds 6 16).1
 
 end Beavers
