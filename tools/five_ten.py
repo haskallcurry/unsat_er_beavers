@@ -22,17 +22,17 @@ namespace Beavers.Certificate.FiveTen
 END = "\nend Beavers.Certificate.FiveTen\n"
 
 
-def symmetries(cube):
+def symmetries(cube, patterns=WORDS):
     """Signed permutations of the coordinates preserving the input."""
-    words = WORDS.split()
-    for perm in permutations(range(5)):
-        for mask in range(32):
+    words = patterns.split()
+    for perm in permutations(range(cube.n)):
+        for mask in range(1 << cube.n):
             def act(word):
                 return "".join("*" if word[j] == "*" else str(int(word[j]) ^ (mask >> i & 1))
                                for i, j in enumerate(perm))
 
             if set(map(act, words)) == set(words):
-                codes = [2*(4-j) + (mask >> i & 1) for i, j in enumerate(perm)][::-1]
+                codes = [2*(cube.n-1-j) + (mask >> i & 1) for i, j in enumerate(perm)][::-1]
                 yield codes, {cube.mask(w): cube.mask(act(w)) for w in words}
 
 

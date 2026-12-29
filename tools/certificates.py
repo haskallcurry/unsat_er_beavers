@@ -101,8 +101,8 @@ class Search:
         words = patterns.split()
         self.cube = Cube(len(words[0]))
         self.inputs = [self.cube.mask(s) for s in words]
-        choices, self.valid = self.cube.packings(self.inputs)
-        self.all_choices = (1 << len(choices)) - 1
+        self.choices, self.valid = self.cube.packings(self.inputs)
+        self.all_choices = (1 << len(self.choices)) - 1
 
     def successors(self, p):
         # Subsumption is only a heuristic in the generator. The formal
@@ -128,7 +128,7 @@ class Search:
             vertices ^= v
         return None
 
-    def cluster(self, prefixes, k):
+    def cluster(self, prefixes, k, *, sampled=False):
         # For k = m a bit-vector test suffices to find a packing. At k = m-1
         # only a few prefixes remain, so use the general backtracking search.
         cube = self.cube
@@ -161,7 +161,14 @@ class Search:
                 covered = extended
                 bits = test
             assert len(rest) < len(todo)
-            yield self.packing(faces, k, cube.full), cube.weights(covered)
+            if sampled:
+                assert k == len(self.inputs) and bits
+                choice = self.choices[(bits & -bits).bit_length() - 1]
+                points = [cube.assignment((choice & x).bit_length() - 1)
+                          for x in reversed(self.inputs)]
+            else:
+                points = self.packing(faces, k, cube.full)
+            yield points, cube.weights(covered)
             todo = rest
 
     def groups(self, depth):
@@ -182,7 +189,7 @@ class Search:
         return main, list(self.cluster(extra, m-1))
 
 
-def render(cube, k, samples):
+def render(cube, k, samples, *, heartbeats=80000000, depth=16000):
     if not samples:
         return f"""def samples{k} : List (List Nat × Nat) := []
 def db{k} : Nat := 0
@@ -206,8 +213,8 @@ theorem good{k} : Trusted {cube.n} db{k} samples{k} {k} := Prefix.unused _ _
 def db{k} : Nat :=
   {chunks(db)}
 
-set_option maxHeartbeats 80000000 in
-set_option maxRecDepth 16000 in
+set_option maxHeartbeats {heartbeats} in
+set_option maxRecDepth {depth} in
 theorem good{k} : Trusted {cube.n} db{k} samples{k} {k} := {proof}
 """
 

@@ -4,6 +4,7 @@ import Beavers.FourNine
 import Beavers.FourTen
 import Beavers.FiveEight
 import Beavers.FiveTen
+import Beavers.SixTen
 import Beavers.CoreProfile
 import Beavers.SixNine
 import Beavers.Monotone
@@ -60,7 +61,8 @@ def witnesses : List Witness :=
    ⟨5,8,10,by decide,Certificate.FiveEight.lower⟩,
    ⟨5,9,13,by decide,Certificate.Nine.lower⟩,
    ⟨6,9,13,by decide,Certificate.SixNine.lower⟩,
-   ⟨5,10,15,by decide,Certificate.FiveTen.lower⟩]
+   ⟨5,10,15,by decide,Certificate.FiveTen.lower⟩,
+   ⟨6,10,15,by decide,Certificate.SixTen.lower⟩]
 
 def initialBound (n m : Nat) :=
   (witnesses.map fun w => witnessBound w.vars w.clauses w.cost n m).foldr max (m-1)

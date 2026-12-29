@@ -18,9 +18,9 @@ Every entry is verified in Lean. A single number is exact. A range gives inclusi
 | 7 |  |  | 6 | 8 | 9 | 6 |  |  |  |  |  |  |
 | 8 |  |  | 7 | 11 | 10 | 11 | 7 |  |  |  |  |  |
 | 9 |  |  |  | 11 | 13 | 13 | 13 | 8 |  |  |  |  |
-| 10 |  |  |  | 11 | 15 | 14–20 | 14–19 | 15 | 9 |  |  |  |
-| 11 |  |  |  | 11 | 15–20 | 16–23 | 15–25 | 15–23 | 17 | 10 |  |  |
-| 12 |  |  |  | 12 | 15–23 | 17–27 | 17–32 | 16–33 | 17–31 | 19 | 11 |  |
+| 10 |  |  |  | 11 | 15 | 15–20 | 14–19 | 15 | 9 |  |  |  |
+| 11 |  |  |  | 11 | 15–20 | 16–23 | 16–25 | 15–23 | 17 | 10 |  |  |
+| 12 |  |  |  | 12 | 15–23 | 17–27 | 17–32 | 17–33 | 17–31 | 19 | 11 |  |
 | 13 |  |  |  | 13 | 16–23 | 18–32 | 18–41 | 18–45 | 18–39 | 19–35 | 21 | 12 |
 | 14 |  |  |  | 13 | 17–23 | 19–37 | 19–48 | 19–53 | 19–57 | 20–52 | 21–39 | 23 |
 | 15 |  |  |  | 14 | 18–25 | 20–41 | 20–53 | 20–67 | 20–79 | 21–71 | 22–61 | 23–43 |
@@ -184,7 +184,7 @@ Here all four-step prefixes already admit nine-point certificates. The [same pai
 
 With a binary clause, [CoverSixSymmetry.lean](Beavers/CoverSixSymmetry.lean) reduces the initial triples to 41 patterns. The search tracks which clauses can cover an uncovered assignment and which can supply a missing literal. [CoverSixReserve.lean](Beavers/CoverSixReserve.lean) counts how many clauses are needed when these sets of candidates are disjoint. If only one slot remains, all requirements outside those sets must be met by the same clause. [CoverSixSound.lean](Beavers/CoverSixSound.lean) verifies the search, and [CoverTree.lean](Beavers/CoverTree.lean) checks the proofs, allowing later trees to reuse earlier results. Run `python3 tools/cover6.py` to regenerate the hints.
 
-### Ten clauses on five variables take at most fifteen steps
+### Ten clauses on five and six variables
 
 The [five-variable example](Beavers/FiveTen.lean) excludes these faces, again in order $x_4,\ldots,x_0$.
 
@@ -202,6 +202,15 @@ For ordinary resolution, [FiveTenOrdinary.lean](Beavers/FiveTenOrdinary.lean) gr
 The matching [upper bound](Beavers/FiveTenUpper.lean) starts with a saturated formula. [TenDegree.lean](Beavers/TenDegree.lean) rules out units and signs occurring only once in any counterexample. [TenBinary.lean](Beavers/TenBinary.lean) rules out binary clauses using a counting argument. When a literal occurs in a unique clause of width $w$ on $n$ active variables, its opposite occurs at most $2^{n-w}$ times. To see why, flip the pivot in a private assignment of each opposite clause. The resulting assignments are distinct and must all falsify the unique clause. [SingularWidth.lean](Beavers/SingularWidth.lean) proves this bound.
 
 Once every clause has width at least three, each variable can occur at most six times in a counterexample. Counting occurrences gives $3\cdot10 \le 6\cdot5$ with equality, so every clause has width three. [CoverTernaryProof.lean](Beavers/CoverTernaryProof.lean) normalizes one clause to `000**` and verifies the remaining search. Lean checks all 131 resulting tree certificates. Run `python3 tools/ternary.py` to regenerate the hints.
+
+The [six-variable example](Beavers/SixTen.lean) also needs **at least 15 ER steps**. It is `mu_6_10_5307.cnf` in [Peitl and Szeider’s catalogue](https://doi.org/10.5281/zenodo.3951546). In order $x_5,\ldots,x_0$, the excluded faces are
+
+```text
+****00   *0*1*1   0**11*   0010**   01**01
+**00**   *11*1*   1*1**1   1101**   10**10
+```
+
+[Orbits.lean](Beavers/Orbits.lean) verifies that six choices cover the first resolution up to symmetry. After five resolutions, one of 40 combinations of a packing and a weight table rules out a proof with fewer than ten further steps. [BlockCertificate.lean](Beavers/BlockCertificate.lean) checks the gate argument for both examples. Run `python3 tools/six_ten.py` to regenerate the six-variable hints.
 
 ### Other proof ideas
 
