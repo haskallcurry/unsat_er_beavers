@@ -36,7 +36,9 @@ $$
 \mathrm{lower}(n,m) \le B(n,m) \le B_{\mathrm{Res}}(n,m) \le \mathrm{upper}(n,m).
 $$
 
-[Resolution.B](Beavers/Resolution.lean) uses the same eligible formulas and counts only resolutions. The two maxima agree for all sizes with at most nine clauses or at most four variables. With at most eight clauses or at most four variables, [Resolution.small_iff](Beavers/Bounds.lean) also proves equality of the minimum costs for **each individual formula**. In general, [Resolution.gap](Beavers/Resolution.lean) shows that a strict gap requires at least $m+3$ steps for the ER maximum and $m+4$ for the ordinary maximum.
+[Resolution.B](Beavers/Resolution.lean) uses the same eligible formulas and counts only resolutions. With at most nine clauses or at most four variables, [Resolution.small_iff](Beavers/Bounds.lean) proves equality of the minimum costs for **each individual formula**. In general, [Resolution.gap](Beavers/Resolution.lean) shows that a strict gap requires at least $m+4$ steps for the ER maximum and $m+5$ for the ordinary maximum.
+
+Why does the comparison hold through nine clauses? At cost at most $m+3$, an indispensable introduction leaves just $m+2$ resolutions to combine $m$ inputs and three gate clauses. This leaves no room for reuse. [TreeGate.lean](Beavers/TreeGate.lean) eliminates the gate by expanding $z$ to $x\lor y$ and passing the resulting clause to the branch that uses $\neg z$. For nine clauses the ordinary upper bound is 13, so every possible improvement would cost at most 12 and admit this transformation.
 
 ### Related work
 
@@ -69,6 +71,8 @@ example : B 5 10 = 15 := B_five_ten
 example : Resolution.B 5 10 = 15 := Resolution.exact_of_bounds (by decide)
 example (n m : Nat) : B n m ≤ Resolution.B n m := Resolution.er_le n m
 example (n : Nat) : B n 9 = Resolution.B n 9 := Resolution.eq_small (Or.inr (by decide))
+example {n F k} (e : Eligible n 9 F) : Refutes F k ↔ Resolution.Refutes F k :=
+  Resolution.small_iff e (Or.inr (by decide))
 example : B 5 10 ≤ B 5 11 := B_mono_clauses (by decide) (by decide)
 example (n : Nat) : B n 9 ≤ 13 := B_nine_upper n
 example : 33 ≤ B 12 16 := B_twin_cycle (n := 12) (by decide)

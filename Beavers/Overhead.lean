@@ -8,20 +8,21 @@ one of its inputs or the constant true for the fresh output. -/
 namespace Beavers
 open Classical
 
-private def Holds (G : CNF) (A : Clause) :=
+/-- A clause is tautological or is weakened from an available line. -/
+def Holds (G : CNF) (A : Clause) :=
   (∃ i, A (i,true) ∧ A (i,false)) ∨ ∃ C ∈ G, ∀ l, C l → A l
 
-private theorem Holds.mono {G A B} (h : Holds G A) (s : ∀ l, A l → B l) : Holds G B := by
+theorem Holds.mono {G A B} (h : Holds G A) (s : ∀ l, A l → B l) : Holds G B := by
   rcases h with ⟨i,p,q⟩ | ⟨C,c,t⟩
   · exact Or.inl ⟨i,s _ p,s _ q⟩
   · exact Or.inr ⟨C,c,fun l p => s l (t l p)⟩
 
-private theorem Holds.grow {G A H} (h : Holds G A) (s : G ⊆ H) : Holds H A := by
+theorem Holds.grow {G A H} (h : Holds G A) (s : G ⊆ H) : Holds H A := by
   rcases h with p | ⟨C,c,t⟩
   · exact Or.inl p
   · exact Or.inr ⟨C,s c,t⟩
 
-private theorem simulate_step {G A B R i} (a : Holds G A) (b : Holds G B)
+theorem simulate_step {G A B R i} (a : Holds G A) (b : Holds G B)
     (left : ∀ l, A l → l ≠ (i,true) → R l)
     (right : ∀ l, B l → l ≠ (i,false) → R l) :
     ∃ J t, Derive G J t 0 ∧ Holds J R ∧ t ≤ 1 := by

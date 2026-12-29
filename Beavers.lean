@@ -48,7 +48,7 @@ example : Resolution.B 5 10 = 15 := Resolution.exact_of_bounds (by decide)
 example : 33 ≤ Resolution.B 12 16 := (Resolution.bounds 12 16).1
 example : Resolution.B 12 16 ≤ 67 := (Resolution.bounds 12 16).2
 example (n : Nat) : B n 9 = Resolution.B n 9 := Resolution.eq_small (Or.inr (by decide))
-example {n F k} (e : Eligible n 8 F) : Refutes F k ↔ Resolution.Refutes F k :=
+example {n F k} (e : Eligible n 9 F) : Refutes F k ↔ Resolution.Refutes F k :=
   Resolution.small_iff e (Or.inr (by decide))
 
 end Beavers

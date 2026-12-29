@@ -1,5 +1,5 @@
 import Beavers.Three
-import Beavers.Overhead
+import Beavers.TreeGate
 import Beavers.ExactCycle
 
 /-! Ordinary resolution on the same minimally unsatisfiable formulas.
@@ -102,24 +102,24 @@ theorem B_two {n : Nat} (h : 2 ≤ n) : B n (n+2) = 2*n-1 := by
   intro F e
   simpa using e.core.two (by simp [e.size])
 
-/-- Below m+3 steps an introduction cannot improve the proof cost
+/-- Below m+4 steps an introduction cannot improve the proof cost
 of any minimally unsatisfiable m-clause formula. -/
-theorem short_iff {n m F k} (e : Eligible n m F) (h : k < m+3) :
+theorem short_iff {n m F k} (e : Eligible n m F) (h : k < m+4) :
     Beavers.Refutes F k ↔ Refutes F k := by
   refine ⟨fun p => ?_,Prove.finish⟩
-  obtain ⟨W,t,rfl⟩ := e.packing
-  exact refutes_iff.mpr ((ordinary_or_overhead p t).resolve_right (by omega))
+  obtain ⟨G,r,t,d,a,l⟩ := p
+  exact (TreeGate.ordinary e.toHard d a (by rw [e.size]; omega)).mono (by omega)
 
-theorem eq_of_short {n m} (h : Beavers.B n m < m+3) : Beavers.B n m = B n m := by
+theorem eq_of_short {n m} (h : Beavers.B n m < m+4) : Beavers.B n m = B n m := by
   refine Nat.le_antisymm (er_le n m) ((B_spec n m).2 _ fun F e => ?_)
   exact (short_iff e h).mp ((Beavers.B_spec n m).1 F e)
 
-/-- If the maxima differ, ordinary resolution needs at least m+4
-steps and even the ER maximum is at least m+3. -/
+/-- If the maxima differ, ordinary resolution needs at least m+5
+steps and even the ER maximum is at least m+4. -/
 theorem gap {n m} (h : Beavers.B n m ≠ B n m) :
-    m+3 ≤ Beavers.B n m ∧ m+4 ≤ B n m := by
+    m+4 ≤ Beavers.B n m ∧ m+5 ≤ B n m := by
   have := er_le n m
-  have : m+3 ≤ Beavers.B n m := Nat.le_of_not_gt (fun t => h (eq_of_short t))
+  have : m+4 ≤ Beavers.B n m := Nat.le_of_not_gt (fun t => h (eq_of_short t))
   omega
 
 end Resolution

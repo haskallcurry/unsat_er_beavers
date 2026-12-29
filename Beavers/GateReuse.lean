@@ -79,13 +79,17 @@ private theorem obstruct {F S x y z r} (h : Obstruction F F.length) (f : ¬ Uses
   simp [total] at le
   omega
 
-/-- Below m+5 steps, either the last introduction is dispensable or
-the proof contradicts the obstruction for its one possible reuse. -/
-theorem ordinary {F n} (f : Hard F n) (h : Obstruction F F.length)
+/-- Unless all introductions can be discarded, a proof below m+5 steps
+uses all inputs and all three clauses of its last essential gate. Its
+ordinary part can merge at most one pair of requests. -/
+theorem ordinary_or_trace {F n} (f : Hard F n)
     {G r e} (d : Derive F G r e) (a : empty ∈ G) (l : r + e < F.length + 5) :
-    ∃ J t, Derive F J t 0 ∧ empty ∈ J ∧ t ≤ r := by
+    (∃ J t, Derive F J t 0 ∧ empty ∈ J ∧ t ≤ r) ∨
+    ∃ x y z S k, ¬ Uses F z ∧ z ≠ x ∧ z ≠ y ∧
+      S.Nodup ∧ S ⊆ gates x y z ++ F ∧ Trace [empty] S k ∧
+      F.length + 3 ≤ S.length ∧ k ≤ r ∧ 1 ≤ e := by
   induction e generalizing G r with
-  | zero => exact ⟨_,_,d,a,Nat.le_refl _⟩
+  | zero => exact Or.inl ⟨_,_,d,a,Nat.le_refl _⟩
   | succ e ih =>
     obtain ⟨H,d₀,_,K,b,k⟩ := front d
     cases d₀ with
@@ -95,8 +99,10 @@ theorem ordinary {F n} (f : Hard F n) (h : Obstruction F F.length)
       by_cases simple : Prove H empty t
       · obtain ⟨M,i,C,o,c,w,le⟩ := simple
         have eq : C = empty := funext fun l => propext ⟨w l,False.elim⟩
-        obtain ⟨T,k,d',a',t'⟩ := ih (p.trans o) (eq ▸ c) (by omega)
-        exact ⟨T,k,d',a',by omega⟩
+        rcases ih (p.trans o) (eq ▸ c) (by omega) with ⟨T,k,d',a',t'⟩ |
+            ⟨x,y,z,S,k,fr,u,v,nd,back,tr,len,le,_⟩
+        · exact Or.inl ⟨T,k,d',a',by omega⟩
+        · exact Or.inr ⟨x,y,z,S,k,fr,u,v,nd,back,tr,len,by omega,by omega⟩
       obtain ⟨distinct,all⟩ := no_gate g m s fresh u v simple
       have fr : ¬ Uses F z := fun ⟨C,c,i,p'⟩ => fresh ⟨C,p.subset c,i,p'⟩
       have used : F ⊆ S := by
@@ -131,6 +137,14 @@ theorem ordinary {F n} (f : Hard F n) (h : Obstruction F F.length)
             (List.cons_subset.mpr ⟨c,sub⟩)
           rw [List.length_cons] at big
           omega
-      exact False.elim (obstruct h fr u v nd back tr (by omega))
+      exact Or.inr ⟨x,y,z,S,r,fr,u,v,nd,back,tr,by omega,Nat.le_refl _,by omega⟩
+
+/-- Two weights can rule out the one possible reuse. -/
+theorem ordinary {F n} (f : Hard F n) (h : Obstruction F F.length)
+    {G r e} (d : Derive F G r e) (a : empty ∈ G) (l : r + e < F.length + 5) :
+    ∃ J t, Derive F J t 0 ∧ empty ∈ J ∧ t ≤ r := by
+  rcases ordinary_or_trace f d a l with yes | ⟨x,y,z,S,k,fr,u,v,nd,back,tr,len,le,pos⟩
+  · exact yes
+  exact False.elim (obstruct h fr u v nd back tr (by omega))
 
 end Beavers.Reuse

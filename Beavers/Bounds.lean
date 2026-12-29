@@ -277,7 +277,7 @@ theorem eq_of_bounds {n m} (h : lower n m = upper n m) : Beavers.B n m = B n m :
 set_option maxHeartbeats 6000000 in
 private theorem small_table : ∀ n ∈ List.range 9, ∀ m ∈ List.range 17,
     (n ≤ 4 ∨ m ≤ 9 → lower n m = upper n m) ∧
-    (n ≤ 4 ∨ m ≤ 8 → upper n m ≤ m+3) := by decide +kernel
+    (n ≤ 4 ∨ m ≤ 9 → upper n m ≤ m+4) := by decide +kernel
 
 private theorem small_size {n m} (ok : feasible n m) (h : n ≤ 4 ∨ m ≤ 9) :
     n ∈ List.range 9 ∧ m ∈ List.range 17 := by
@@ -295,11 +295,11 @@ theorem eq_small {n m} (h : n ≤ 4 ∨ m ≤ 9) : Beavers.B n m = B n m := by
 
 /-- At these sizes the two systems even agree on the minimum for
 each individual formula, at every step budget. -/
-theorem small_iff {n m F k} (e : Eligible n m F) (h : n ≤ 4 ∨ m ≤ 8) :
+theorem small_iff {n m F k} (e : Eligible n m F) (h : n ≤ 4 ∨ m ≤ 9) :
     Beavers.Refutes F k ↔ Refutes F k := by
-  by_cases short : k < m+3
+  by_cases short : k < m+4
   · exact short_iff e short
-  obtain ⟨a,b⟩ := small_size e.feasible (by omega)
+  obtain ⟨a,b⟩ := small_size e.feasible h
   have := (small_table n a m b).2 h
   have := le_upper n m
   exact ⟨fun _ => ((B_spec n m).1 F e).mono (by omega),Prove.finish⟩
