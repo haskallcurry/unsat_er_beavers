@@ -116,7 +116,7 @@ The eight clauses in [Eight.lean](Beavers/Eight.lean) each exclude one of the fo
 
 ```text
 *000   0*01   01*0   001*
-*111   10*1   1*10   110*
+*111   1*10   10*1   110*
 ```
 
 These eight edges partition the four-dimensional cube. Pick one assignment from each edge. Each input clause excludes at most one of the eight selected assignments. [Overhead.lean](Beavers/Overhead.lean) shows that any ER proof costing less than $8+3$ would yield an ordinary resolution proof at least as short. The key is that the last indispensable introduction must contribute all three of its defining clauses.
