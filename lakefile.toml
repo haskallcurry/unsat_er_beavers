@@ -1,0 +1,10 @@
+name = "er_beavers"
+version = "0.1.0"
+defaultTargets = ["Beavers", "bounds"]
+
+[[lean_lib]]
+name = "Beavers"
+
+[[lean_exe]]
+name = "bounds"
+root = "Main"

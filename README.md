@@ -1,0 +1,96 @@
+# Extended resolution beavers
+
+**B(n, m)** is the largest minimum extended resolution (ER) refutation cost among unsatisfiable CNFs with at most **n variables** and **m clauses**. This Lean 4 project proves exact values for every budget with **n ≤ 3** or **m ≤ 6**, as well as several general bounds.
+
+## Small beavers
+
+Read down for the clause budget and across for the variable budget. A single number is exact. A range gives inclusive lower and upper bounds. For example, **B(4, 6) = 7** and **9 ≤ B(5, 7) ≤ 11**.
+
+| m clauses / n variables | 0 | 1 | 2 | 3 | 4 | 5 | 6 |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| 2 | 0 | 1 | 1 | 1 | 1 | 1 | 1 |
+| 3 | 0 | 1 | 2 | 2 | 2 | 2 | 2 |
+| 4 | 0 | 1 | 3 | 3 | 3 | 3 | 3 |
+| 5 | 0 | 1 | 3 | 5 | 5 | 5 | 5 |
+| 6 | 0 | 1 | 3 | 5 | 7 | 7 | 7 |
+| 7 | 0 | 1 | 3 | 6 | 7–11 | 9–11 | 9–11 |
+| 8 | 0 | 1 | 3 | 7 | 8–13 | 9–15 | 11–15 |
+| 9 | 0 | 1 | 3 | 7 | 9–13 | 10–23 | 11–23 |
+| 10 | 0 | 1 | 3 | 7 | 10–13 | 11–29 | 12–31 |
+| 11 | 0 | 1 | 3 | 7 | 11–13 | 12–29 | 13–47 |
+| 12 | 0 | 1 | 3 | 7 | 12–13 | 13–29 | 14–61 |
+| 13 | 0 | 1 | 3 | 7 | 13 | 14–29 | 15–61 |
+| 14 | 0 | 1 | 3 | 7 | 13 | 15–29 | 16–61 |
+| 15 | 0 | 1 | 3 | 7 | 14 | 16–29 | 17–61 |
+| 16 | 0 | 1 | 3 | 7 | 15 | 17–29 | 18–61 |
+
+The table comes from `lake exe bounds --table`. [Beavers.bounds](Beavers/Bounds.lean) proves that the two computed endpoints enclose B for all inputs.
+
+## Run
+
+The project uses Lean 4.34.0 and its standard library. With Lean and Lake available, run the following from the repository root.
+
+```sh
+lake build
+lake exe bounds 4 6
+lake exe bounds 5 7
+lake exe bounds --table
+```
+
+To use the results in Lean, import the library.
+
+```lean
+import Beavers
+open Beavers
+
+example : B 4 6 = 7 := exact_of_bounds (by decide)
+example : 9 ≤ B 5 7 ∧ B 5 7 ≤ 11 := bounds 5 7
+example (n : Nat) (h : 3 ≤ n) : B n (2^n - 3) = 2^n - 3 :=
+  B_minus_three h
+```
+
+## Proof system
+
+[Core.lean](Beavers/Core.lean) represents clauses as sets of signed variables and CNFs as lists of clauses. Input variable names are normalized to indices below n. Input clauses cost zero and all derived lines remain available for reuse. The goal is the empty clause.
+
+* **One resolution** derives $A \lor B$ from $A \lor x$ and $\neg x \lor B$, removing the indicated pivot literals and taking the union.
+* **One introduction** chooses variables $x,y$ and a fresh $z$ and adds all three clauses $\neg z \lor x \lor y$, $z \lor \neg x$, and $z \lor \neg y$. This defines $z \leftrightarrow (x \lor y)$. The inputs are variables and may coincide.
+
+`Derive F G r e` counts resolutions and introductions separately. `Refutes F k` asks for a derivation containing the empty clause with $r+e \le k$. An input empty clause therefore costs zero. For $m=0$ there is no eligible formula, and the convention is $B(n,0)=0$.
+
+[Number.lean](Beavers/Number.lean) defines B as the least uniform cost bound. The theorem `max_min` proves that when $m>0$ an eligible formula attains this bound and every eligible formula has a minimum cost at most B.
+
+## General results
+
+For all budgets, using truncated natural subtraction,
+
+$$
+\min(m,2^n)-1 \le B(n,m) \le \min(2^n-1,T(m)).
+$$
+
+The clause bound has initial values $T(0),\ldots,T(4)=0,0,1,2,3$ and recurrence $T(m)=2T(m-2)+1$ for $m\ge5$.
+
+| Hypotheses | Exact value | Lean theorem |
+| --- | --- | --- |
+| $m\le4$ | $\min(m,2^n)-1$ | `B_small` |
+| $n\le2$ | $\min(m,2^n)-1$ | `B_two_vars` |
+| $n=3$ | $5$ if $m=5$, otherwise $\min(m,8)-1$ | `B_three` |
+| $n\ge3$, $m=5$ | $5$ | `B_five` |
+| $n\ge4$, $m=6$ | $7$ | `B_six` |
+| $m+2\ge2^n$ | $\min(m,2^n)-1$ | `B_near` |
+| $n\ge3$, $m=2^n-3$ | $2^n-3$ | `B_minus_three` |
+
+### Why five clauses can take five steps
+
+Take the three implications $x\to y$, $y\to z$, $z\to x$ and the clauses $x\lor y\lor z$ and $\neg x\lor\neg y\lor\neg z$. The implications force equality, and the two wide clauses exclude both constant assignments.
+
+On a directed cycle of $d\ge1$ variables, this construction has $d+2$ clauses and minimum ER cost **exactly $2d-1$**. Resolving around the cycle reduces each wide clause to a unit in $d-1$ steps. One final resolution closes the proof. For the lower bound, every introduction is satisfied by both constant assignments. Each resolution can remove at most one variable from the literals common to all positive clauses or to all negative clauses. Only the empty clause can make progress on both sides at once. See [Polarity.lean](Beavers/Polarity.lean) and [Cycle.lean](Beavers/Cycle.lean).
+
+### Other proof ideas
+
+* [Core.lean](Beavers/Core.lean) and [Lower.lean](Beavers/Lower.lean) show that a refutation using r resolutions has an unsatisfiable input core of size at most r+1, regardless of introductions. Splitting the assignment cube constructs minimally unsatisfiable inputs of every size from 1 to $2^n$.
+* [Upper.lean](Beavers/Upper.lean) converts a decision tree to a resolution derivation. [Near.lean](Beavers/Near.lean) shows how to save one or two resolutions when the formula has fewer clauses than assignments.
+* [Small.lean](Beavers/Small.lean) and [Sparse.lean](Beavers/Sparse.lean) prove the clause bound by unit propagation, branching, and eliminating a variable when one polarity occurs in just one distinct clause.
+* [Restriction.lean](Beavers/Restriction.lean) proves $B(n+1,m+k)\ge B(n,m)+k$ for $m>0$ and $0\le k\le2^n$. A new selector chooses between an extremal formula and a minimally unsatisfiable k-clause formula for positive k. Restricting the selector preserves a proof of the first formula and accounts separately for at least k resolutions needed by the second. Iterating this argument lifts the cycle lower bounds to larger budgets.

@@ -1,0 +1,98 @@
+import Beavers.Cycle
+import Beavers.Near
+import Beavers.Restriction
+import Beavers.Sparse
+
+namespace Beavers
+
+theorem B_clauses (n m) : B n m ≤ Small.cap m := by
+  apply (B_spec n m).2
+  rintro F ⟨_,l,u⟩
+  exact (Small.by_clauses m (Small.initial u) (List.Subset.refl _) l).finish
+
+theorem B_below {n m} (h : m < 2^n) : B n m ≤ 2^n-2 := by
+  apply (B_spec n m).2
+  rintro F ⟨b,l,u⟩
+  exact Near.one b u (by omega)
+
+theorem B_below_two {n m} (h : m+1 < 2^n) : B n m ≤ 2^n-3 := by
+  apply (B_spec n m).2
+  rintro F ⟨b,l,u⟩
+  exact Near.two_of_length b u (by omega)
+
+theorem B_five {n} (h : 3 ≤ n) : B n 5 = 5 :=
+  Nat.le_antisymm (B_clauses n 5) (Cycle.lower (t := 2) h (by decide))
+
+theorem B_six {n} (h : 4 ≤ n) : B n 6 = 7 :=
+  Nat.le_antisymm (B_clauses n 6) (Cycle.lower (t := 3) h (by decide))
+
+theorem B_near {n m} (h : 2^n ≤ m+2) : B n m = min m (2^n)-1 := by
+  have := B_lower n m
+  by_cases d : 2^n ≤ m
+  · rw [B_dense d]; omega
+  by_cases a : m+1 < 2^n
+  · have := B_below_two a; omega
+  · have := B_below (show m < 2^n by omega); omega
+
+theorem B_minus_three {n} (h : 3 ≤ n) : B n (2^n-3) = 2^n-3 := by
+  have p : 8 ≤ 2^n := Nat.pow_le_pow_right (by decide : 0 < 2) h
+  have u := B_below_two (n := n) (m := 2^n-3) (by omega)
+  have l := B_extend (n := 3) (m := 5) (k := 2^n-8) (by decide) h (by omega)
+  rw [B_five (by decide),show 5+(2^n-8) = 2^n-3 by omega] at l
+  omega
+
+theorem B_three (m) : B 3 m = if m = 5 then 5 else min m 8 - 1 := by
+  split
+  · subst m; exact B_five (by decide)
+  · by_cases s : m ≤ 4
+    · exact B_small s
+    · exact B_near (by omega)
+
+/-- Use a cycle on t+1 variables, then lift with as many extra clauses
+as the remaining variables and clause budget allow. -/
+def cycleBound (n m t : Nat) : Nat :=
+  if t+1 ≤ n ∧ t+3 ≤ m then
+    2*t+1 + min (m-(t+3)) (2^n-2^(t+1))
+  else 0
+
+theorem cycleBound_le (n m t) : cycleBound n m t ≤ B n m := by
+  unfold cycleBound
+  split
+  · rename_i h
+    let k := min (m-(t+3)) (2^n-2^(t+1))
+    have p : 2^(t+1) ≤ 2^n := Nat.pow_le_pow_right (by decide) h.1
+    have a := B_extend (n := t+1) (m := t+3) (k := k) (by omega) h.1 (by unfold k; omega)
+    have b := B_mono (n := n) (n' := n) (m := t+3+k) (m' := m) (by omega) (by unfold k; omega)
+    have c := Cycle.lower (n := t+1) (m := t+3) (t := t) (by omega) (by omega)
+    change 2*t+1+k ≤ _
+    omega
+  · exact Nat.zero_le _
+
+def lower (n m : Nat) : Nat :=
+  ((List.range n).map (cycleBound n m)).foldr max (min m (2^n)-1)
+
+def upper (n m : Nat) : Nat :=
+  min (Small.cap m) (if m+1 < 2^n then 2^n-3 else if m < 2^n then 2^n-2 else 2^n-1)
+
+theorem bounds (n m) : lower n m ≤ B n m ∧ B n m ≤ upper n m := by
+  constructor
+  · suffices aux : ∀ L : List Nat, (L.map (cycleBound n m)).foldr max (min m (2^n)-1) ≤ B n m
+      from aux _
+    intro L
+    induction L with
+    | nil => exact B_lower n m
+    | cons t L ih =>
+      simp only [List.map_cons,List.foldr_cons]
+      exact Nat.max_le.mpr ⟨cycleBound_le n m t,ih⟩
+  · refine Nat.le_min.mpr ⟨B_clauses n m,?_⟩
+    split
+    · exact B_below_two (by assumption)
+    · split
+      · exact B_below (by assumption)
+      · exact B_upper n m
+
+theorem exact_of_bounds {n m a : Nat} (h : lower n m = a ∧ upper n m = a) : B n m = a := by
+  have := bounds n m
+  omega
+
+end Beavers

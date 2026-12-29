@@ -1,0 +1,19 @@
+import Beavers.Bounds
+
+/-! Checked examples. Use `Beavers.bounds n m` for other budgets. -/
+namespace Beavers
+
+example : B 0 0 = 0 := exact_of_bounds (by decide)
+example : B 1 2 = 1 := exact_of_bounds (by decide)
+example : B 2 3 = 2 := exact_of_bounds (by decide)
+example : B 2 4 = 3 := exact_of_bounds (by decide)
+example : B 3 5 = 5 := exact_of_bounds (by decide)
+example : B 3 6 = 5 := exact_of_bounds (by decide)
+example : B 4 6 = 7 := exact_of_bounds (by decide)
+example : B 4 13 = 13 := exact_of_bounds (by decide)
+example : B 4 14 = 13 := exact_of_bounds (by decide)
+example : B 4 15 = 14 := exact_of_bounds (by decide)
+example : B 4 16 = 15 := exact_of_bounds (by decide)
+example : 9 ≤ B 5 7 ∧ B 5 7 ≤ 11 := bounds 5 7
+
+end Beavers
