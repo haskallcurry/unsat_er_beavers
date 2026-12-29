@@ -27,14 +27,24 @@ def estimate_core(n, m, rows, caps, fallback):
     p = caps[n-1]
     singular = max(min(rows[n-1][m-1] + t, p[max(0, m-t-1)] + p[m-2] + 1)
                    for t in range(3, m+1))
-    regular = 2*rows[n-2][m-3] + (5 if 3*m <= 4*n else 3)
+    before = rows[n-2][m-3]
+    regular = 2*before + 5 if 3*m <= 4*n else 0
+    balanced = min(2*before+3, p[m-1]+3)
     pairs = [(i, j) for i in range(2, m-1) for j in range(2, m-i+1) if i+j >= 5]
-    binary = max(child(i) + min(child(j), 1 + child(j, 2)) + 1 for i, j in pairs)
+    def binary_cost(i, j):
+        a = child(i)
+        if i == 2:
+            # Both signs in the binary occur twice. The other
+            # endpoint's opposite occurs at most j times.
+            a = min(a, before+j-1)
+        return a + min(child(j), 1 + child(j, 2)) + 1
+
+    binary = max(binary_cost(i, j) for i, j in pairs)
     wide = max((child(i) + child(j) + 1 for i, j in pairs if (i+j)*n >= 3*m),
                default=0)
     k = min(m-n-1, n)
     linear = 2**k * (n+1-k) - 1
-    return min(fallback, linear, max(small, singular, regular, binary, wide))
+    return min(fallback, linear, max(small, singular, regular, balanced, binary, wide))
 
 
 def main():

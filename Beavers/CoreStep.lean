@@ -1,4 +1,4 @@
-import Beavers.NineBinary
+import Beavers.BinaryElim
 
 /-! A recurrence on the exact dimensions of a minimal unsatisfiable
 problem. Keep both an exact-size bound and a bound for arbitrary
@@ -33,6 +33,12 @@ singular variable. -/
 def rare (p : Row) (m t : Nat) :=
   min (p.exactSize (m-1) + t) (p.budget (m-t-1) + p.budget (m-2) + 1)
 
+/-- Drop a sign with two occurrences in a binary. If the second
+sign in the binary has two occurrences as well, just one survives.
+The opposite sign of the latter loses at least one occurrence. -/
+def lowSide (p q : Row) (m j : Nat) :=
+  min (child p m 2) (q.exactSize (m-3) + (j-1))
+
 /-- The three alternatives in the full case are a binary clause,
 a high-degree variable when every clause is wide, and a regular
 formula with every literal occurring exactly twice. -/
@@ -40,11 +46,12 @@ def Check (n m k : Nat) (p q : Row) : Prop :=
   2 ≤ n ∧ 4 ≤ m ∧
   p.exactSize (m-1) + 2 ≤ k ∧
   (∀ t ∈ List.range (m+1), 3 ≤ t → rare p m t ≤ k) ∧
-  2 * q.exactSize (m-3) + 3 ≤ k ∧
+  min (2 * q.exactSize (m-3) + 3) (p.budget (m-1) + 3) ≤ k ∧
   (3*m ≤ 4*n → 2 * q.exactSize (m-3) + 5 ≤ k) ∧
   ∀ i ∈ List.range (m+1), ∀ j ∈ List.range (m+1),
     2 ≤ i → 2 ≤ j → i+j ≤ m → 5 ≤ i+j →
-    (child p m i + min (child p m j) (afterUnit q m j) + 1 ≤ k ∧
+    ((3 ≤ i → child p m i + min (child p m j) (afterUnit q m j) + 1 ≤ k) ∧
+      (i = 2 → lowSide p q m j + min (child p m j) (afterUnit q m j) + 1 ≤ k) ∧
       (3*m ≤ (i+j)*n → child p m i + child p m j + 1 ≤ k))
 
 set_option synthInstance.maxSize 512 in
@@ -131,36 +138,31 @@ theorem binaryUnit {C l j} (b : Nine.Binary F A L C l j) (ih : Sound q (n-2) m) 
     exact unit_bound (m := m-freq F (flip l)) (h.core.toProblem.unset b.a) drop_sub
       c v x (by omega) (by omega) (by rw [e]; exact ih.budget _ (by omega))
 
+theorem forced {C l j} (b : Nine.Binary F A L C l j) (hp : Sound p (n-1) m)
+    (hq : Sound q (n-2) m) : Prove F (add l A)
+      (min (child p m (freq F (flip l))) (afterUnit q m (freq F (flip l)))) := by
+  by_cases le : child p m (freq F (flip l)) ≤ afterUnit q m (freq F (flip l))
+  · rw [Nat.min_eq_left le]
+    have x := h.solveChild (l := flip l) b.a hp
+    rwa [flip_flip] at x
+  rw [Nat.min_eq_right (by omega)]
+  exact h.binaryUnit b hq
+
 theorem binaryHigh {C l j} (b : Nine.Binary F A L C l j)
-    (high : 5 ≤ freq F l + freq F (flip l)) (hp : Sound p (n-1) m)
+    (high : 3 ≤ freq F l) (hp : Sound p (n-1) m)
     (hq : Sound q (n-2) m) (ok : Check n m k p q) : Prove F A k := by
   have := h.len
   have sum := degree_le h.core l
+  have two := h.full (flip l) b.a
   have cost := (ok.2.2.2.2.2.2 (freq F l) (List.mem_range.mpr (by omega))
     (freq F (flip l)) (List.mem_range.mpr (by omega))
-    (h.full _ b.a) (h.full _ b.a) (by omega) high).1
-  have p1 := h.solveChild (l := flip l) b.a hp
-  rw [flip_flip] at p1
-  have p2 := h.binaryUnit b hq
-  have p3 := h.solveChild b.a hp
-  by_cases le : child p m (freq F (flip l)) ≤ afterUnit q m (freq F (flip l))
-  · rw [Nat.min_eq_left le] at cost
-    exact split p1 p3 (by omega)
-  rw [Nat.min_eq_right (by omega)] at cost
-  exact split p2 p3 (by omega)
+    (h.full _ b.a) two (by omega) (by omega)).1 high
+  exact split (h.forced b hp hq) (h.solveChild b.a hp) (by omega)
 
-theorem binary {C l j} (b : Nine.Binary F A L C l j)
-    (hp : Sound p (n-1) m) (hq : Sound q (n-2) m) (ok : Check n m k p q) :
-    Prove F A k := by
-  by_cases high : 5 ≤ freq F l + freq F (flip l)
-  · exact h.binaryHigh b high hp hq ok
-  by_cases other : 5 ≤ freq F j + freq F (flip j)
-  · exact h.binaryHigh b.rev other hp hq ok
-  have := h.full l b.a
-  have := h.full (flip l) b.a
-  have := h.full j b.b
-  have := h.full (flip j) b.b
-  have z := h.restrict (l := l) b.a (by omega)
+theorem low {C l j} (b : Nine.Binary F A L C l j) (x : freq F l = 2)
+    (y : freq F j = 2) (hq : Sound q (n-2) m) :
+    Prove F (add (flip l) A) (q.exactSize (m-3) + (freq F (flip j)-1)) := by
+  have z := h.restrict b.a (show freq F l ≤ 3 by omega)
   have a := (List.mem_erase_of_ne b.ne).mpr b.b
   have one : freq (dropLit F l) j = 1 := by
     have := freq_decrease b.mem b.p b.q
@@ -174,11 +176,53 @@ theorem binary {C l j} (b : Nine.Binary F A L C l j)
     exact hq.exactSize _ (by omega) g
       (by simp only [flip,List.length_erase_of_mem a,List.length_erase_of_mem b.a,h.dim]; omega)
       (by omega))
+  exact in_larger (r.mono (by omega)) drop_sub
+
+/-- Order the endpoints so the larger opposite frequency pays
+for the forced branch and bounds the singular elimination. -/
+theorem binaryLow {C l j} (b : Nine.Binary F A L C l j)
+    (x : freq F l = 2) (y : freq F j = 2) (le : freq F (flip j) ≤ freq F (flip l))
+    (hp : Sound p (n-1) m) (hq : Sound q (n-2) m) (ok : Check n m k p q) :
+    Prove F A k := by
+  have := h.len
+  have sum := degree_le h.core l
+  have two := h.full (flip j) b.b
+  have r := h.low b x y hq
+  by_cases high : 3 ≤ freq F (flip l)
+  · have cost := (ok.2.2.2.2.2.2 2 (List.mem_range.mpr (by omega))
+      (freq F (flip l)) (List.mem_range.mpr (by omega))
+      (by decide) (h.full _ b.a) (by omega) (by omega)).2.1 rfl
+    have side : Prove F (add (flip l) A) (lowSide p q m (freq F (flip l))) := by
+      unfold lowSide
+      have v := h.solveChild b.a hp
+      rw [x] at v
+      by_cases a : child p m 2 ≤ q.exactSize (m-3) + (freq F (flip l)-1)
+      · rwa [Nat.min_eq_left a]
+      rw [Nat.min_eq_right (by omega)]
+      exact r.mono (by omega)
+    exact split (h.forced b hp hq) side (by omega)
+  have lim := ok.2.2.2.2.1
+  by_cases short : p.budget (m-1) + 3 ≤ k
+  · have t := b.eliminate h.core h.sat (by omega) y (by omega)
+      (r := p.budget (m-1)) (by rw [h.dim,h.len]; exact hp.budget _ (by omega))
+    exact t.mono short
   have u := h.binaryUnit b hq
   rw [show freq F (flip l) = 2 by omega] at u
   change Prove F (add l A) (q.exactSize (m-3)+1) at u
-  have := ok.2.2.2.2.1
-  exact split u (in_larger r drop_sub) (by omega)
+  exact split u r (by omega)
+
+theorem binary {C l j} (b : Nine.Binary F A L C l j)
+    (hp : Sound p (n-1) m) (hq : Sound q (n-2) m) (ok : Check n m k p q) :
+    Prove F A k := by
+  by_cases high : 3 ≤ freq F l
+  · exact h.binaryHigh b high hp hq ok
+  by_cases other : 3 ≤ freq F j
+  · exact h.binaryHigh b.rev other hp hq ok
+  have := h.full l b.a
+  have := h.full j b.b
+  by_cases le : freq F (flip j) ≤ freq F (flip l)
+  · exact h.binaryLow b (by omega) (by omega) le hp hq ok
+  exact h.binaryLow b.rev (by omega) (by omega) (by omega) hp hq ok
 
 theorem regular (each : ∀ l : Lit, l.1 ∈ L → freq F l = 2)
     (hq : Sound q (n-2) m) (pos : 0 < L.length) :
@@ -240,7 +284,7 @@ theorem wide (w : ∀ C ∈ F, 3 ≤ (vars C L).length)
   unfold degree at sm avg
   have cost := (ok.2.2.2.2.2.2 (freq F (j,true)) (List.mem_range.mpr (by omega))
     (freq F (j,false)) (List.mem_range.mpr (by omega))
-    (h.full _ b) (h.full _ b) (by omega) (by omega)).2 avg
+    (h.full _ b) (h.full _ b) (by omega) (by omega)).2.2 avg
   exact ((h.solveChild (l := (j,false)) b hp).split
     (h.solveChild (l := (j,true)) b hp)).mono (by omega)
 
