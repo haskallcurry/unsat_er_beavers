@@ -3,6 +3,7 @@ import Beavers.ExactCycle
 import Beavers.FourNine
 import Beavers.FourTen
 import Beavers.FiveEight
+import Beavers.FiveEightUpper
 import Beavers.SixNine
 
 /-! Computable bounds for the exact dimensions. Lower bounds may be
@@ -73,7 +74,8 @@ def lower (n m : Nat) : Nat :=
 
 def upper (n m : Nat) :=
   if feasible n m then
-    if m = n+1 then n else if m = n+2 then 2*n-1 else Budget.upper n m
+    if m = n+1 then n else if m = n+2 then 2*n-1
+    else if n = 5 ∧ m = 8 then 10 else Budget.upper n m
   else 0
 
 theorem bounds (n m) : lower n m ≤ B n m ∧ B n m ≤ upper n m := by
@@ -97,7 +99,13 @@ theorem bounds (n m) : lower n m ≤ B n m ∧ B n m ≤ upper n m := by
           | 0 | 1 => contradiction
           | _+2 => omega
         exact Nat.le_of_eq (B_two h)
-      · exact Nat.le_trans (B_le_budget n m) (Budget.bounds n m).2
+      · split
+        · rename_i h
+          obtain ⟨rfl,rfl⟩ := h
+          apply (B_spec 5 8).2
+          intro F e
+          exact (Small.five_eight_ten e.core (by simp) e.size).finish
+        · exact Nat.le_trans (B_le_budget n m) (Budget.bounds n m).2
   · simp [lower,upper,ok,B_empty ok]
 
 theorem exact_of_bounds {n m a : Nat} (h : lower n m = a ∧ upper n m = a) : B n m = a := by
@@ -138,6 +146,8 @@ theorem B_four_plateau {m} (lo : 8 ≤ m) (hi : m ≤ 11) : B 4 m = 11 := by
   rw [B_four]
   simp [fourValue,feasible,show 4 < m by omega,show m ≤ 16 by omega,
     show m ≠ 5 by omega,show ¬m ≤ 7 by omega,hi]
+
+theorem B_five_eight : B 5 8 = 10 := exact_of_bounds (by decide)
 
 theorem B_five_nine : B 5 9 = 13 := exact_of_bounds (by decide)
 

@@ -16,7 +16,7 @@ Every entry is verified in Lean. A single number is exact. A range gives inclusi
 | 5 |  |  | 5 | 4 |  |  |  |  |  |  |
 | 6 |  |  | 5 | 7 | 5 |  |  |  |  |  |
 | 7 |  |  | 6 | 8 | 9 | 6 |  |  |  |  |
-| 8 |  |  | 7 | 11 | 10–11 | 11 | 7 |  |  |  |
+| 8 |  |  | 7 | 11 | 10 | 11 | 7 |  |  |  |
 | 9 |  |  |  | 11 | 13 | 13–18 | 13 | 8 |  |  |
 | 10 |  |  |  | 11 | 13–19 | 14–21 | 14–23 | 15 | 9 |  |
 | 11 |  |  |  | 11 | 14–20 | 15–26 | 15–31 | 15–32 | 17 | 10 |
@@ -52,6 +52,7 @@ open Beavers
 example : B 4 9 = 11 := exact_of_bounds (by decide)
 example : B 5 7 = 9 := B_two (by decide)
 example : B 6 7 = 6 := B_one 6
+example : B 5 8 = 10 := B_five_eight
 example : B 5 9 = 13 := B_five_nine
 example : ¬ ∃ F, Eligible 4 17 F := by rw [← feasible_iff]; decide
 example (n : Nat) (h : 3 ≤ n) : B n (2^n - 3) = 2^n - 3 :=
@@ -87,6 +88,7 @@ The clause bound has initial values $T(0),\ldots,T(4)=0,0,1,2,3$ and recurrence 
 | $n=3$ | $5$ if $m=5$, otherwise $m-1$ | `B_three` |
 | $n=4$ | `fourValue m` (see column 4) | `B_four` |
 | $n=4$, $8\le m\le11$ | $11$ | `B_four_plateau` |
+| $n=5$, $m=8$ | $10$ | `B_five_eight` |
 | $n=5$, $m=9$ | $13$ | `B_five_nine` |
 | $m+2\ge2^n$ | $m-1$ | `B_near` |
 | $n\ge3$, $m=2^n-3$ | $2^n-3$ | `B_minus_three` |
@@ -124,7 +126,9 @@ These eight edges partition the four-dimensional cube. Pick one assignment from 
 
 For ordinary resolution, [Prefix.lean](Beavers/Prefix.lean) checks every possible prefix of three resolutions. After each prefix, there is still a choice of eight assignments with the same property for all available clauses. This forces at least seven more steps. [Tight.lean](Beavers/Tight.lean) rules out equality using clause weights checked by [Rank.lean](Beavers/Rank.lean). Seven steps would leave no room for reuse, and the empty clause has weight greater than the combined weight of eight inputs. This gives $3+8=11$ steps. The upper bound at eleven clauses applies throughout the four-variable plateau. The matching lower bounds use separate witnesses in [FourNine.lean](Beavers/FourNine.lean) and [FourTen.lean](Beavers/FourTen.lean), then a selector construction at eleven clauses.
 
-[EightUpper.lean](Beavers/EightUpper.lean) proves a uniform upper bound of eleven steps. [FiveEight.lean](Beavers/FiveEight.lean) proves a ten-step lower bound with exactly five variables and eight clauses.
+[EightUpper.lean](Beavers/EightUpper.lean) proves a uniform upper bound of eleven steps. With **five variables** the answer drops to **ten**. [FiveEight.lean](Beavers/FiveEight.lean) gives a matching example. The [upper bound](Beavers/FiveEightUpper.lean) first handles units and variables occurring only once in one polarity. If all clauses have width at least three, each excludes at most one eighth of the assignments. The eight faces must partition the cube, so the two signs of each variable occur equally often. [Volume.lean](Beavers/Volume.lean) makes this counting argument precise. Some variable occurs at least three times in each sign, giving a short proof by splitting.
+
+Otherwise a binary clause $x\lor y$ in the saturated formula has companions containing $x\lor\neg y$ and $\neg x\lor y$. After handling companions of width two, [coordinate permutations and sign changes](Beavers/CoverSymmetry.lean) reduce the three clauses to 20 patterns. [CoverSound.lean](Beavers/CoverSound.lean) proves that a search extending these patterns covers every remaining case. Each step picks an uncovered assignment and tries all compatible faces containing it. The kernel checks the search and the resulting decision trees. Run `python3 tools/cover.py` to regenerate the hints.
 
 All witness tables can be regenerated with `python3 tools/certificates.py` (Python 3.10+). The script groups prefixes that share witnesses and computes the weights by minimizing the number of decision-tree leaves on each face. Lean checks the certificates in the kernel. Building the project requires only Lean and Lake.
 

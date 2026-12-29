@@ -23,6 +23,7 @@ example : B 4 14 = 13 := exact_of_bounds (by decide)
 example : B 4 15 = 14 := exact_of_bounds (by decide)
 example : B 4 16 = 15 := exact_of_bounds (by decide)
 example : B 5 7 = 9 := exact_of_bounds (by decide)
+example : B 5 8 = 10 := B_five_eight
 example : B 6 8 = 11 := exact_of_bounds (by decide)
 example : B 7 8 = 7 := exact_of_bounds (by decide)
 example : B 5 9 = 13 := B_five_nine
