@@ -4,7 +4,7 @@
 
 ## Small beavers
 
-Every entry is verified in Lean. A single number is exact. A range gives inclusive lower and upper bounds in ER steps. With exact dimensions the values can decrease across a row. For example, $B(5,7)=9$ and $B(6,7)=6$.
+Every entry is verified in Lean. A single number is exact. A range gives inclusive lower and upper bounds in ER steps. Values are nondecreasing down each column through its last feasible row. They can decrease across a row. For example, $B(5,7)=9$ and $B(6,7)=6$.
 
 **m** = clauses (rows), **n** = variables (columns). A cell is blank exactly when no such formula exists, meaning $m \le n$ or $m>2^n$.
 
@@ -19,7 +19,7 @@ Every entry is verified in Lean. A single number is exact. A range gives inclusi
 | 8 |  |  | 7 | 11 | 10 | 11 | 7 |  |  |  |  |  |
 | 9 |  |  |  | 11 | 13 | 13 | 13 | 8 |  |  |  |  |
 | 10 |  |  |  | 11 | 15 | 14–20 | 14–21 | 15 | 9 |  |  |  |
-| 11 |  |  |  | 11 | 14–20 | 16–25 | 15–25 | 15–25 | 17 | 10 |  |  |
+| 11 |  |  |  | 11 | 15–20 | 16–25 | 15–25 | 15–25 | 17 | 10 |  |  |
 | 12 |  |  |  | 12 | 15–23 | 17–28 | 17–32 | 16–35 | 17–31 | 19 | 11 |  |
 | 13 |  |  |  | 13 | 16–23 | 18–33 | 18–41 | 18–47 | 18–45 | 19–35 | 21 | 12 |
 | 14 |  |  |  | 13 | 17–23 | 19–37 | 19–51 | 19–54 | 19–61 | 20–53 | 21–39 | 23 |
@@ -56,6 +56,7 @@ example : B 5 8 = 10 := B_five_eight
 example : B 5 9 = 13 := B_five_nine
 example : B 6 9 = 13 := B_six_nine
 example : B 5 10 = 15 := B_five_ten
+example : B 5 10 ≤ B 5 11 := B_mono_clauses (by decide) (by decide)
 example (n : Nat) : B n 9 ≤ 13 := B_nine_upper n
 example : B 20 23 ≤ 75 := B_linear (k := 2) (by decide) (by decide)
 example : ¬ ∃ F, Eligible 4 17 F := by rw [← feasible_iff]; decide
@@ -111,6 +112,10 @@ For example, $B(n,n+3)\le4n-5$ for $n\ge2$, and $B(n,n+4)\le8n-17$ for $n\ge3$. 
 ### Why the table has blank cells
 
 [Deficiency.lean](Beavers/Deficiency.lean) proves Tarsi’s lemma, $n+1\le m$, by [saturating](Beavers/Saturation.lean) the formula and splitting a variable of minimum degree. Each essential clause needs a private falsifying assignment, giving $m\le2^n$. Conversely, [Number.lean](Beavers/Number.lean) constructs an example for every size between those limits by joining two smaller minimally unsatisfiable formulas with a fresh selector. One branch uses all the previous variables.
+
+### Why adding clauses preserves a lower bound
+
+[Monotone.lean](Beavers/Monotone.lean) proves `B_mono_clauses`, or $B(n,j) \le B(n,m)$ whenever $j \le m \le 2^n$. Saturate the original formula. If it has fewer than $2^n$ clauses, some clause $C$ omits a variable $x$. Replace it by $C\lor x$ and $C\lor\neg x$. Saturation gives a private assignment on each side, so both new clauses are essential. An ER refutation of the resulting formula transfers back to the original at no extra cost. This keeps all $n$ variables and adds exactly one clause.
 
 ### Why fixed deficiency gives a linear bound
 

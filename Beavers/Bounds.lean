@@ -6,6 +6,7 @@ import Beavers.FiveEight
 import Beavers.FiveTen
 import Beavers.CoreProfile
 import Beavers.SixNine
+import Beavers.Monotone
 
 /-! Computable bounds for the exact dimensions. Lower bounds may be
 transported only by constructions which use the required number of
@@ -13,16 +14,19 @@ additional variables and clauses. -/
 namespace Beavers
 
 def witnessBound (v c cost n m : Nat) :=
-  if v ≤ n ∧ c ≤ m ∧ n-v ≤ m-c ∧ 2^v+(m-c) ≤ 2^n then cost+(m-c) else 0
+  let k := min (m-c) (2^n-2^v)
+  if v ≤ n ∧ c ≤ m ∧ n-v ≤ k ∧ m ≤ 2^n then cost+k else 0
 
 theorem witnessBound_le {v c cost} (ok : feasible v c) (t : cost ≤ B v c) (n m) :
     witnessBound v c cost n m ≤ B n m := by
-  unfold witnessBound
+  simp only [witnessBound]
   split
   · rename_i h
-    have e := B_extend ok h.1 h.2.2.1 h.2.2.2
-    rw [Nat.add_sub_of_le h.2.1] at e
-    omega
+    obtain ⟨le,len,lo,room⟩ := h
+    have := Nat.pow_le_pow_right (by decide : 0 < 2) le
+    have e := B_extend ok le lo (by omega)
+    exact Nat.le_trans (Nat.add_le_add_right t _)
+      (Nat.le_trans e (B_mono_clauses (by omega) room))
   · exact Nat.zero_le _
 
 def cycleBound (n m v : Nat) :=
