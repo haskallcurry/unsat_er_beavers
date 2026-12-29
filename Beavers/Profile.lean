@@ -1,6 +1,5 @@
 import Beavers.Branch
-import Beavers.FourSeven
-import Beavers.SevenUpper
+import Beavers.EightUpper
 
 namespace Beavers.Small
 
@@ -8,8 +7,19 @@ def cubeCost (n m : Nat) :=
   if m+4 < 2^n then 2^n-5 else if m+3 < 2^n then 2^n-4
   else if m+1 < 2^n then 2^n-3 else if m < 2^n then 2^n-2 else 2^n-1
 
+def clauseCost (m : Nat) := if m = 7 then 9 else if m = 8 then 11 else cap m
+
+theorem clauseCost_ok {F A L H m} (s : Problem F A L) (sub : F ⊆ H) (l : F.length ≤ m) :
+    Prove H A (clauseCost m) := by
+  unfold clauseCost
+  split
+  · subst m; exact seven s.toState sub l
+  split
+  · subst m; exact eight s sub l
+  · exact by_clauses m s.toState sub l
+
 def basic (n m : Nat) :=
-  if n = 4 ∧ m = 7 then 8 else min (if m = 7 then 9 else cap m) (cubeCost n m)
+  if n = 4 ∧ m = 7 then 8 else min (clauseCost m) (cubeCost n m)
 
 theorem basic_ok (n m) : Solves n m (basic n m) := by
   intro F A L H s sub e l
@@ -18,11 +28,9 @@ theorem basic_ok (n m) : Solves n m (basic n m) := by
   · rename_i h
     obtain ⟨rfl,rfl⟩ := h
     exact four_seven s sub e l
-  by_cases a : (if m = 7 then 9 else cap m) ≤ cubeCost n m
+  by_cases a : (clauseCost m) ≤ cubeCost n m
   · rw [Nat.min_eq_left a]
-    split
-    · subst m; exact seven s.toState sub l
-    · exact by_clauses m s.toState sub l
+    exact clauseCost_ok s sub l
   rw [Nat.min_eq_right (by omega)]
   apply s.pull sub
   obtain ⟨b,u⟩ := s.renumber
@@ -43,12 +51,12 @@ theorem basic_ok (n m) : Solves n m (basic n m) := by
 Every entry is checked against the proof rules below. -/
 def row : Nat → List Nat
   | 4 => [0,0,1,2,3,5,7,8,11,11,11,11,12,13,13,14,15]
-  | 5 => [0,0,1,2,3,5,7,9,14,15,19,20,23,23,23,25,25]
-  | 6 => [0,0,1,2,3,5,7,9,15,18,24,29,34,35,40,43,47]
-  | 7 => [0,0,1,2,3,5,7,9,15,19,26,34,41,50,59,64,70]
-  | 8 => [0,0,1,2,3,5,7,9,15,19,26,36,46,61,72,86,101]
-  | 9 => [0,0,1,2,3,5,7,9,15,19,26,36,47,64,83,108,124]
-  | 10 => [0,0,1,2,3,5,7,9,15,19,26,36,47,64,85,112,148]
+  | 5 => [0,0,1,2,3,5,7,9,11,15,19,20,23,23,23,25,25]
+  | 6 => [0,0,1,2,3,5,7,9,11,18,21,28,32,35,40,43,47]
+  | 7 => [0,0,1,2,3,5,7,9,11,19,23,31,38,49,57,61,69]
+  | 8 => [0,0,1,2,3,5,7,9,11,19,24,32,43,55,68,83,99]
+  | 9 => [0,0,1,2,3,5,7,9,11,19,24,32,45,57,76,99,119]
+  | 10 => [0,0,1,2,3,5,7,9,11,19,24,32,45,58,79,103,134]
   | _ => []
 
 def profile (n m : Nat) := (row n)[m]?.getD (basic n m)

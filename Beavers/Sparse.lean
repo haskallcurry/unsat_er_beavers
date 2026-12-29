@@ -35,7 +35,7 @@ theorem follow {F G A l} (sub : G ⊆ F) (unit : ¬ HasUnit F A) (f : Free A l)
     (b : State G (add (flip l) A)) (bal : ¬ Repeated F (flip l))
     (sh : HasUnit G (add (flip l) A)) :
     ∃ k, Free A k ∧ State (dropLit G k) (add (flip k) A) ∧ (dropLit G k).length < G.length ∧
-      HasUnit (dropLit F (flip k)) (add k A) := by
+      HasUnit (dropLit F (flip k)) (add k A) ∧ (∃ D ∈ F, D (flip l) ∧ D k ∧ k ≠ flip l) := by
   obtain ⟨E,e,⟨v,u,g⟩,t⟩ := sh
   have ec := sub e
   have old : ¬ Short A E := fun sh =>
@@ -68,7 +68,7 @@ theorem follow {F G A l} (sub : G ⊆ F) (unit : ¬ HasUnit F A) (f : Free A l)
     intro h
     have ne : v k.1 ≠ k.2 := fun t => g ⟨k,kp,t⟩
     exact g ⟨flip k,h,by simp [flip]; cases u : k.2 <;> simp_all⟩
-  refine ⟨k,kk,z,drop_one e kp,E,in_drop.mpr ⟨ec,no⟩,⟨v,?_,g⟩,flip l,?_⟩
+  refine ⟨k,kk,z,drop_one e kp,⟨E,in_drop.mpr ⟨ec,no⟩,⟨v,?_,g⟩,flip l,?_⟩,E,ec,ep,kp,fun eq => ka (Or.inl eq)⟩
   · rintro ⟨j,rfl | p,q⟩
     · exact g ⟨_,kp,q⟩
     · exact u ⟨j,Or.inr p,q⟩

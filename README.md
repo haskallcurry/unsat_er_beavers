@@ -1,6 +1,6 @@
 # Extended resolution beavers
 
-**B(n, m)** is the largest minimum extended resolution (ER) refutation cost among unsatisfiable CNFs with at most **n variables** and **m clauses**. This Lean 4 project proves exact values for every budget with **n ≤ 4** or **m ≤ 7**, as well as several general bounds.
+**B(n, m)** is the largest minimum extended resolution (ER) refutation cost among unsatisfiable CNFs with at most **n variables** and **m clauses**. This Lean 4 project proves exact values for every budget with **n ≤ 4** or **m ≤ 8**, as well as several general bounds.
 
 ## Small beavers
 
@@ -16,15 +16,15 @@ A single number is exact. A range gives inclusive lower and upper bounds. The se
 | 5 |  |  | 5 |  |  |  |  |  |  |  |
 | 6 |  |  | 5 | 7 |  |  |  |  |  |  |
 | 7 |  |  | 6 | 8 | 9 |  |  |  |  |  |
-| 8 |  |  | 7 | 11 | 11–14 | 11–14 |  |  |  |  |
+| 8 |  |  | 7 | 11 | 11 | 11 |  |  |  |  |
 | 9 |  |  |  | 11 | 12–15 | 12–18 | 13–18 |  |  |  |
-| 10 |  |  |  | 11 | 13–19 | 13–24 | 13–26 | 15–26 |  |  |
-| 11 |  |  |  | 11 | 14–20 | 14–29 | 14–34 | 15–36 | 17–36 |  |
-| 12 |  |  |  | 12 | 15–23 | 15–34 | 15–41 | 16–46 | 17–47 | 19–47 |
-| 13 |  |  |  | 13 | 16–23 | 16–35 | 16–50 | 17–61 | 18–64 | 19–64 |
-| 14 |  |  |  | 13 | 17–23 | 17–40 | 17–59 | 18–72 | 19–83 | 20–85 |
-| 15 |  |  |  | 14 | 18–25 | 18–43 | 18–64 | 19–86 | 20–108 | 21–112 |
-| 16 |  |  |  | 15 | 19–25 | 19–47 | 19–70 | 20–101 | 21–124 | 22–148 |
+| 10 |  |  |  | 11 | 13–19 | 13–21 | 13–23 | 15–23 |  |  |
+| 11 |  |  |  | 11 | 14–20 | 14–28 | 14–31 | 15–32 | 17–32 |  |
+| 12 |  |  |  | 12 | 15–23 | 15–32 | 15–38 | 16–43 | 17–45 | 19–45 |
+| 13 |  |  |  | 13 | 16–23 | 16–35 | 16–49 | 17–55 | 18–57 | 19–58 |
+| 14 |  |  |  | 13 | 17–23 | 17–40 | 17–57 | 18–68 | 19–76 | 20–79 |
+| 15 |  |  |  | 14 | 18–25 | 18–43 | 18–61 | 19–83 | 20–99 | 21–103 |
+| 16 |  |  |  | 15 | 19–25 | 19–47 | 19–69 | 20–99 | 21–119 | 22–134 |
 
 The table comes from `lake exe bounds --table`. [Beavers.bounds](Beavers/Bounds.lean) proves that the two computed endpoints enclose B for all inputs.
 
@@ -48,6 +48,7 @@ open Beavers
 example : B 4 6 = 7 := exact_of_bounds (by decide)
 example : B 4 8 = 11 := exact_of_bounds (by decide)
 example : B 5 7 = 9 := B_seven (by decide)
+example : B 6 8 = 11 := B_eight (by decide)
 example (n : Nat) (h : 3 ≤ n) : B n (2^n - 3) = 2^n - 3 :=
   B_minus_three h
 ```
@@ -81,6 +82,7 @@ The clause bound has initial values $T(0),\ldots,T(4)=0,0,1,2,3$ and recurrence 
 | $n\ge3$, $m=5$ | $5$ | `B_five` |
 | $n\ge4$, $m=6$ | $7$ | `B_six` |
 | $n\ge5$, $m=7$ | $9$ | `B_seven` |
+| $n\ge4$, $m=8$ | $11$ | `B_eight` |
 | $n=4$, all $m$ | `fourValue m` (see column 4) | `B_four` |
 | $n=4$, $8\le m\le11$ | $11$ | `B_four_plateau` |
 | $m+2\ge2^n$ | $\min(m,2^n)-1$ | `B_near` |
@@ -124,6 +126,12 @@ These eight edges partition the four-dimensional cube. Pick one assignment from 
 For ordinary resolution, [Certificate.lean](Beavers/Certificate.lean) checks every possible prefix of three resolutions. After each prefix, there is still a choice of eight assignments with the same property for all available clauses. This forces at least seven more steps. [Tight.lean](Beavers/Tight.lean) rules out equality using clause weights checked by [Rank.lean](Beavers/Rank.lean). Seven steps would leave no room for reuse, and the empty clause has weight greater than the combined weight of eight inputs. This gives $3+8=11$ steps. The upper bound at eleven clauses then settles all four budgets from eight through eleven.
 
 The data in Seven.lean and Eight.lean can be regenerated with `python3 tools/certificates.py` (Python 3.10+). The script groups prefixes that share witnesses and computes the weights by minimizing the number of decision-tree leaves on each face. Lean checks the certificates in the kernel. Building the project requires only Lean and Lake.
+
+### Why extra variables do not raise the eight-clause maximum
+
+By `B_cut`, it suffices to handle five active variables. [LowDegree.lean](Beavers/LowDegree.lean) proves that a minimal six-clause problem needing seven steps must use each active literal exactly twice. [EightDegree.lean](Beavers/EightDegree.lean) uses that restriction in the branches of a hypothetical eight-clause counterexample. Counting the occurrences forces both signs of all five variables to occur twice.
+
+That leaves 20 literal occurrences, so at least four of the eight clauses are binary. [EightUpper.lean](Beavers/EightUpper.lean) shows that in a saturated counterexample each sign can belong to at most one binary clause. Eight binary occurrences on five variables therefore put both signs of some variable in binary clauses. Splitting on that variable leaves two branches costing at most five each. The total is at most $5+5+1=11$.
 
 ### Other proof ideas
 

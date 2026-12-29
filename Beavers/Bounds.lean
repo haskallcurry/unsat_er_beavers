@@ -59,6 +59,12 @@ theorem B_seven {n} (h : 5 ≤ n) : B n 7 = 9 := by
   rintro F ⟨_,l,u⟩
   exact (Small.seven (Small.initial u) (List.Subset.refl _) l).finish
 
+theorem B_eight {n} (h : 4 ≤ n) : B n 8 = 11 := by
+  apply Nat.le_antisymm _ (Nat.le_trans Certificate.Eight.lower (B_mono h (Nat.le_refl _)))
+  apply (B_spec n 8).2
+  rintro F ⟨b,l,u⟩
+  exact (Small.eight (Small.Problem.start u b) (List.Subset.refl _) l).finish
+
 theorem B_near {n m} (h : 2^n ≤ m+2) : B n m = min m (2^n)-1 := by
   have := B_lower n m
   by_cases d : 2^n ≤ m

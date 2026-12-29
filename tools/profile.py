@@ -15,7 +15,7 @@ def basic(n, m):
     if (n, m) == (4, 7):
         return 8
     savings = sum(m + d < 2**n for d in [0, 1, 3, 4])
-    return min(9 if m == 7 else CAP[m], max(0, 2**n - 1 - savings))
+    return min({7: 9, 8: 11}.get(m, CAP[m]), max(0, 2**n - 1 - savings))
 
 
 def estimate(n, m, rows):

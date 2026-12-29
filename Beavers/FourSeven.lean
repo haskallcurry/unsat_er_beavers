@@ -269,7 +269,7 @@ private theorem mass_row (C F L R) :
     rw [e]
     simp only [List.map_cons,List.sum_cons]; omega
 
-private theorem minimum (F : CNF) (L) (w : ∀ C ∈ F, 2 ≤ (vars C L).length) :
+theorem minimum (F : CNF) (L) (w : ∀ C ∈ F, 2 ≤ (vars C L).length) :
     6 * F.length ≤ (L.map (mass F L)).sum := by
   induction F with
   | nil => simp

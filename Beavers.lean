@@ -22,4 +22,8 @@ example : B 4 15 = 14 := exact_of_bounds (by decide)
 example : B 4 16 = 15 := exact_of_bounds (by decide)
 example : B 5 7 = 9 := exact_of_bounds (by decide)
 
+example : B 5 8 = 11 := exact_of_bounds (by decide)
+example : B 6 8 = 11 := exact_of_bounds (by decide)
+example (n : Nat) (hn : 4 ≤ n) : B n 8 = 11 := B_eight hn
+
 end Beavers

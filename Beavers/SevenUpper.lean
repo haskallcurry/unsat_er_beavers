@@ -40,7 +40,7 @@ private theorem seven_sparse {F A H l} (s : State F A) (sub : F ⊆ H) (len : F.
     by_cases cheap : F.length ≤ (dropLit F l).length+2
     · exact cheap_elim (t := 2) (m := 6) s sub f d q thin cheap len
     by_cases sh : HasUnit (dropLit F l) (add (flip l) A)
-    · obtain ⟨j,jf,z,lz,old⟩ := follow drop_sub unit f b thin sh
+    · obtain ⟨j,jf,z,lz,old,_⟩ := follow drop_sub unit f b thin sh
       have inc : dropLit (dropLit F l) j ⊆ F := List.Subset.trans drop_sub drop_sub
       have js := List.Subset.trans inc sub
       by_cases existsOpp : Occurs F (flip j)
