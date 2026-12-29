@@ -47,12 +47,14 @@ theorem Problem.volume_le {F A L} (s : Problem F A L) : 2^L.length ≤ volume F 
     rw [List.length_cons,Nat.pow_succ]; omega
 
 /-- After setting a literal, a surviving clause of width at least
-three can cover at most two of the sixteen vertices, or four if it
-contains the opposite literal. -/
-theorem wide_volume {F L l} (nd : L.Nodup) (dim : L.length = 5) (m : l.1 ∈ L)
+three can cover at most one eighth of the smaller cube, or a quarter
+if it contains the opposite literal. -/
+theorem wide_volume {F L l r} (nd : L.Nodup) (dim : L.length = r+4) (m : l.1 ∈ L)
     (wide : ∀ C ∈ F, 3 ≤ (vars C L).length) :
-    volume (dropLit F l) (L.erase l.1) + 2*freq F l ≤ 2*F.length + 2*freq F (flip l) := by
-  have dim' : (L.erase l.1).length = 4 := by rw [List.length_erase_of_mem m,dim]
+    volume (dropLit F l) (L.erase l.1) + 2^r * freq F l ≤
+      2^r * F.length + 2^r * freq F (flip l) := by
+  have pow : 0 < 2^r := Nat.two_pow_pos r
+  have dim' : (L.erase l.1).length = r+3 := by rw [List.length_erase_of_mem m,dim]; omega
   induction F with
   | nil => simp [volume,freq,dropLit]
   | cons C F ih =>
@@ -61,22 +63,23 @@ theorem wide_volume {F L l} (nd : L.Nodup) (dim : L.length = 5) (m : l.1 ∈ L)
     by_cases p : C l
     · have e : dropLit (C :: F) l = dropLit F l := by simp [dropLit,p]
       rw [e]
-      by_cases q : C (flip l) <;> simp [freq,p,q] at t ⊢ <;> omega
+      by_cases q : C (flip l) <;> simp [freq,p,q,Nat.mul_succ] at t ⊢ <;> omega
     have e : dropLit (C :: F) l = C :: dropLit F l := by simp [dropLit,p]
     rw [e,volume_cons,dim']
     by_cases q : C (flip l)
     · have n : l.1 ∈ vars C L := lit_mem (l := flip l) m q
       have := width_drop nd n
-      have : 2^(4-(vars C (L.erase l.1)).length) ≤ 2^2 :=
+      have u : 2^(r+3-(vars C (L.erase l.1)).length) ≤ 2^(r+1) :=
         Nat.pow_le_pow_right (by decide) (by omega)
-      simp [freq,p,q] at t ⊢; omega
+      rw [Nat.pow_succ] at u
+      simp [freq,p,q,Nat.mul_succ] at t ⊢; omega
     have n : l.1 ∉ vars C L := by
-      intro r
-      have z := (mem_vars.mp r).2
+      intro a
+      have z := (mem_vars.mp a).2
       obtain ⟨i,b⟩ := l
       cases b <;> simp [flip] at p q z <;> grind
     rw [width_keep nd n]
-    have : 2^(4-(vars C L).length) ≤ 2^1 := Nat.pow_le_pow_right (by decide) (by omega)
-    simp [freq,p,q] at t ⊢; omega
+    have : 2^(r+3-(vars C L).length) ≤ 2^r := Nat.pow_le_pow_right (by decide) (by omega)
+    simp [freq,p,q,Nat.mul_succ] at t ⊢; omega
 
 end Beavers.Small

@@ -1,81 +1,119 @@
-import Beavers.CoverData
-
-/-! A finite search on the five-cube. The 232 slots stand for the
-non-tautological clauses of width at least two. The low five bits of
-a code indicate coordinates fixed to one on the falsifying face. The
-next five indicate coordinates fixed to zero. A vertex set uses 32
-bits and a set of slots uses 232. -/
+/-! Finite cover certificates. A low bit j fixes coordinate j to
+one on the falsifying face. Bit d+j fixes it to zero. A vertex set
+uses one bit per assignment. A candidate set uses one bit per clause.
+The data tables, branching choices and leaf certificates are verified
+separately for each dimension. -/
 namespace Beavers.Small.Cover
 
-def slot (c : Nat) := slots >>> (8*c) &&& 255
-def load (t i : Nat) := t >>> (232*i) &&& (2^232-1)
-def code (i : Nat) := codes >>> (10*i) &&& 1023
-def face (i : Nat) := faces >>> (32*i) &&& 4294967295
+def Valid (d c : Nat) : Prop :=
+  c < 2^(d+d) ∧ c ≠ 0 ∧ ∀ j ∈ List.range d,
+    (c.testBit j → c.testBit (d+j) = false) ∧ c ≠ 2^j ∧ c ≠ 2^(d+j)
 
-/-- An index hint for the lowest set bit. Exhaustiveness follows by
-checking that all pending bits are cleared before the fuel runs out. -/
-def first (mask : Nat) := index >>> (8 * ((mask ^^^ (mask &&& (mask-1))) % 269)) &&& 255
+def Hits (d c v : Nat) : Prop :=
+  ∀ j ∈ List.range d, (c.testBit j → v.testBit j = true) ∧
+    (c.testBit (d+j) → v.testBit j = false)
 
-def axis (live half i : Nat) :=
-  if live &&& half == live then 2^i else if live &&& half == 0 then 32 <<< i else 0
+instance (d c) : Decidable (Valid d c) := by unfold Valid; infer_instance
+instance (d c v) : Decidable (Hits d c v) := by unfold Hits; infer_instance
 
-/-- Code of the smallest face containing the remaining vertices. -/
-def hull (live : Nat) :=
-  axis live 0xAAAAAAAA 0 ||| axis live 0xCCCCCCCC 1 ||| axis live 0xF0F0F0F0 2 |||
-    axis live 0xFF00FF00 3 ||| axis live 0xFFFF0000 4
+/-- Each missing literal can be true somewhere among the private
+vertices of the clause. -/
+def Spans (d c : Nat) (P : Nat → Prop) : Prop :=
+  ∀ j ∈ List.range d,
+    (c.testBit j = false → ∃ v < 2^d, P v ∧ v.testBit j = false) ∧
+    (c.testBit (d+j) = false → ∃ v < 2^d, P v ∧ v.testBit j = true)
 
-/-- Check a decision tree in preorder. Each node uses four bits.
+theorem Spans.mono {d c P Q} (h : Spans d c P) (sub : ∀ v < 2^d, P v → Q v) :
+    Spans d c Q := by
+  intro j m
+  obtain ⟨p,q⟩ := h j m
+  constructor
+  · intro n
+    obtain ⟨v,a,b,e⟩ := p n
+    exact ⟨v,a,sub _ a b,e⟩
+  · intro n
+    obtain ⟨v,a,b,e⟩ := q n
+    exact ⟨v,a,sub _ a b,e⟩
+
+def Private (d : Nat) (T : List Nat) (c v : Nat) : Prop :=
+  Hits d c v ∧ ∀ j ∈ T, j ≠ c → ¬ Hits d j v
+
+structure Target (d : Nat) (T : List Nat) : Prop where
+  nd : T.Nodup
+  valid : ∀ c ∈ T, Valid d c
+  cover : ∀ v < 2^d, ∃ c ∈ T, Hits d c v
+  spans : ∀ c ∈ T, Spans d c (Private d T c)
+  twice : ∀ j < d+d, ∃ c ∈ T, ∃ e ∈ T, c ≠ e ∧ c.testBit j ∧ e.testBit j
+
+def cubeMask (d : Nat) := 2^(2^d) - 1
+
+structure Grid where
+  d : Nat
+  size : Nat
+  slot : Nat → Nat
+  code : Nat → Nat
+  face : Nat → Nat
+  allowedWith : Nat → Nat
+  first : Nat → Nat
+  hull : Nat → Nat
+  query : List Nat → Nat → Nat → Nat → Nat → Nat × Nat
+  certify : List Nat → Nat → Nat
+
+/-- Check a decision tree in preorder using four bits per node.
 A leaf names an input. An invalid leaf costs more than the budget. -/
-def testTree (L : List Nat) (path stream : Nat) : Nat → Nat × Nat
-  | 0 => (11,0)
+def testTree (d cost : Nat) (L : List Nat) (path stream : Nat) : Nat → Nat × Nat
+  | 0 => (cost+1,0)
   | n+1 =>
     let j := stream &&& 15
-    if j < 5 then
-      let x := testTree L (path ||| 2^j) (stream >>> 4) n
-      let y := testTree L (path ||| 2^(5+j)) x.2 n
+    if j < d then
+      let x := testTree d cost L (path ||| 2^j) (stream >>> 4) n
+      let y := testTree d cost L (path ||| 2^(d+j)) x.2 n
       (x.1 + y.1 + 1,y.2)
     else
-      match L[j-5]? with
-      | none => (11,0)
-      | some c => (if c &&& path == c then 0 else 11,stream >>> 4)
+      match L[j-d]? with
+      | none => (cost+1,0)
+      | some c => (if c &&& path == c then 0 else cost+1,stream >>> 4)
+
+def tally (t : Nat × Nat) (c : Nat) := (t.1 ||| c, t.2 ||| (t.1 &&& c))
 
 /-- Each candidate is considered once, then excluded from later siblings.
 Zero is a failure marker. Other return values carry unused hints. -/
-def visit (act : Nat → Nat → Nat → Nat) (todo opts stream : Nat) : Nat → Nat
+def visit (first : Nat → Nat) (act : Nat → Nat → Nat → Nat) (todo opts stream : Nat) :
+    Nat → Nat
   | 0 => if todo == 0 then stream else 0
   | n+1 =>
     if todo == 0 then stream else
       let i := first todo
       let new := act i opts stream
       if new == 0 then 0 else
-        visit act (todo ^^^ 2^i) (opts ^^^ 2^i) new n
+        visit first act (todo ^^^ 2^i) (opts ^^^ 2^i) new n
 
-def tally (t : Nat × Nat) (d : Nat) := (t.1 ||| d, t.2 ||| (t.1 &&& d))
+namespace Grid
 
 /-- With n+1 clauses left, either recover the final face by saturation
-or pick an uncovered vertex and branch over all clauses covering it. -/
-def search (L : List Nat) (live opts stream : Nat) : Nat → Nat
+or use a checked query to select a set of possible next clauses. -/
+def search (g : Grid) (L : List Nat) (live opts stream : Nat) : Nat → Nat
   | 0 =>
-    let c := hull live
-    if live == 0 || !opts.testBit (slot c) then stream else
-      if (L.foldl tally (c,0)).2 != 1023 then stream else
-      if (testTree (c :: L) 0 stream 6).1 ≤ 10 then stream >>> 84 else 0
+    let c := g.hull live
+    if live == 0 || !opts.testBit (g.slot c) then stream else
+      if (L.foldl tally (c,0)).2 != 2^(g.d+g.d)-1 then stream else
+        g.certify (c :: L) stream
   | n+1 =>
     if live == 0 then stream else
-    let j := stream &&& 31
-    if !live.testBit j then 0 else
-    let todo := load through j &&& opts
-    visit (fun i a b =>
-      search (code i :: L) (live &&& (4294967295 ^^^ face i)) (a &&& load db i) b n)
-      todo opts (stream >>> 5) 32
+    let a := g.query L live opts stream (n+2)
+    if a.2 == 0 then 0 else
+    visit g.first (fun i a b =>
+      search g (g.code i :: L) (live &&& (cubeMask g.d ^^^ g.face i)) (a &&& g.allowedWith i) b n)
+      a.1 opts a.2 64
 
-def uncovered (L : List Nat) :=
-  L.foldr (fun c m => m &&& (4294967295 ^^^ face (slot c))) 4294967295
+def uncovered (g : Grid) (L : List Nat) :=
+  L.foldr (fun c m => m &&& (cubeMask g.d ^^^ g.face (g.slot c))) (cubeMask g.d)
 
-def allowed (L : List Nat) :=
-  L.foldr (fun c m => m &&& load db (slot c)) (2^232-1)
+def allowed (g : Grid) (L : List Nat) :=
+  L.foldr (fun c m => m &&& g.allowedWith (g.slot c)) (2^g.size-1)
 
-def check (L : List Nat) (stream : Nat) : Bool :=
-  search L (uncovered L) (allowed L) stream 4 == 1
+def check (g : Grid) (n : Nat) (L : List Nat) (stream : Nat) : Bool :=
+  g.search L (g.uncovered L) (g.allowed L) stream n == 1
 
+end Grid
 end Beavers.Small.Cover

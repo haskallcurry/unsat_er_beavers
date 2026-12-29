@@ -1,5 +1,7 @@
 import Beavers.Volume
 import Beavers.CoverAnchor
+import Beavers.CoverMasks
+import Beavers.CoverSymmetry
 
 /-! Ten steps suffice at exactly five active variables and eight
 essential clauses. Separate unit and singular reductions, a volume
@@ -13,7 +15,7 @@ private theorem wide_eight {F A L} (s : Core F A L) (sat : Saturated F A L) (ful
   have bal (l : Lit) (m : l.1 ∈ L) : freq F l ≤ freq F (flip l) := by
     have le := (s.toProblem.set m).volume_le
     rw [List.length_erase_of_mem m,dim] at le
-    have := wide_volume s.nd dim m wide
+    have := wide_volume (r := 1) s.nd dim m wide
     omega
   have ex : ∃ i ∈ L, 5 ≤ degree F i := by
     apply byContradiction
@@ -60,8 +62,10 @@ private theorem saturated_eight {F A L} (s : Core F A L) (sat : Saturated F A L)
   by_cases full : Full F L
   · by_cases binary : ∃ C ∈ F, (vars C L).length ≤ 2
     · obtain ⟨C,c,w⟩ := binary
-      have input : Cover.Input F A L := ⟨s,sat,len,full,unit⟩
-      exact input.binary dim c w
+      have input : Cover.Input F A L := ⟨s,sat,full,unit⟩
+      have cert : Cover.Certificate 3 4 10 Cover.Five.grid Cover.Five.roots :=
+        ⟨rfl,Cover.Five.verified,Cover.Five.representative,Cover.Five.roots_info,Cover.Five.checked⟩
+      exact input.binary cert len (by decide) dim c w
     exact wide_eight s sat full dim len (fun C c => Nat.lt_of_not_ge (fun w => binary ⟨C,c,w⟩))
   obtain ⟨l,k,C,c,a,b,_,_,q,one,two,le,bin⟩ := s.singular_pivot sat unit full
   by_cases cheap : freq F (flip l) ≤ 2
