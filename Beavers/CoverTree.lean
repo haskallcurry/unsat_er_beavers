@@ -44,10 +44,10 @@ private theorem Extends.high {d B A R path i}
     · exact Or.inr ((h.2 j m).2 p)
     · exact Or.inl (congrArg B (by omega))
 
-theorem testTree_at {d cost B A F L stream n path R}
+theorem testTree_at {d cost width B A F L stream n path R}
     (sup : ∀ c ∈ L, Supplied d B F A c)
-    (e : Extends d B A R path) (cheap : (testTree d cost L path stream n).1 ≤ cost) :
-    Prove F R (testTree d cost L path stream n).1 := by
+    (e : Extends d B A R path) (cheap : (testTree d cost width L path stream n).1 ≤ cost) :
+    Prove F R (testTree d cost width L path stream n).1 := by
     induction n generalizing path R stream with
     | zero => simp [testTree] at cheap; omega
     | succ n ih =>
@@ -56,10 +56,10 @@ theorem testTree_at {d cost B A F L stream n path R}
       split at cheap
       · rename_i h
         simp only [h,↓reduceIte]
-        let i := stream &&& 15
-        let nxt := (testTree d cost L (path ||| 2^i) (stream >>> 4) n).2
+        let i := stream &&& (2^width-1)
+        let nxt := (testTree d cost width L (path ||| 2^i) (stream >>> width) n).2
         exact split (ih (stream := nxt) (e.high (i := i)) (by unfold nxt i; omega))
-          (ih (stream := stream >>> 4) (e.low (i := stream &&& 15) h) (by omega)) (by unfold nxt i; omega)
+          (ih (stream := stream >>> width) (e.low (i := stream &&& (2^width-1)) h) (by omega)) (by unfold nxt i; omega)
       · rename_i h
         simp only [h,↓reduceIte]
         split at cheap
@@ -72,18 +72,18 @@ theorem testTree_at {d cost B A F L stream n path R}
             simp [p] at cheap; omega
           exact Prove.leaf b (t _ (e.leaf a))
 
-theorem testTree_sound {d cost B A F L stream n}
+theorem testTree_sound {d cost width B A F L stream n}
     (sup : ∀ c ∈ L, Supplied d B F A c)
-    (cheap : (testTree d cost L 0 stream n).1 ≤ cost) : Prove F A cost :=
+    (cheap : (testTree d cost width L 0 stream n).1 ≤ cost) : Prove F A cost :=
   (testTree_at sup ⟨fun _ p => p,by simp⟩ cheap).mono cheap
 
 /-- A proof may first derive some clauses by small trees and then use
 them repeatedly as leaves of the final tree. A path need only specify
 a weakening of the actual derived clause. -/
 def chain (d cost levels : Nat) (L : List Nat) (stream : Nat) : List Nat → Nat
-  | [] => (testTree d cost L 0 stream levels).1
+  | [] => (testTree d cost 5 L 0 stream levels).1
   | c :: cs =>
-    let t := testTree d cost L c stream levels
+    let t := testTree d cost 5 L c stream levels
     t.1 + chain d cost levels (c :: L) t.2 cs
 
 theorem chain_sound {d cost B A F L stream n cs}
@@ -98,7 +98,7 @@ theorem chain_sound {d cost B A F L stream n cs}
     have e : Extends d B A R c :=
       ⟨fun j t V u => u.1 j t,fun j a =>
        ⟨fun q V u => (u.2 j a).1 q,fun q V u => (u.2 j a).2 q⟩⟩
-    obtain ⟨G,r,D,z,b,t,h⟩ := testTree_at (cost := cost) (n := n) (stream := stream)
+    obtain ⟨G,r,D,z,b,t,h⟩ := testTree_at (cost := cost) (width := 5) (n := n) (stream := stream)
       sup e (by omega)
     have more : ∀ k ∈ c :: L, Supplied d B G A k := by
       intro k a
@@ -106,7 +106,7 @@ theorem chain_sound {d cost B A F L stream n cs}
       · exact ⟨_,b,fun V u j p => t j p V u⟩
       obtain ⟨C,m,v⟩ := sup k m
       exact ⟨C,z.subset m,v⟩
-    obtain ⟨H,j,C,w,x,v,p⟩ := ih (stream := (testTree d cost L c stream n).2) more (by omega)
+    obtain ⟨H,j,C,w,x,v,p⟩ := ih (stream := (testTree d cost 5 L c stream n).2) more (by omega)
     exact ⟨H,r+j,C,z.trans w,x,v,by omega⟩
 
 end Beavers.Small.Cover

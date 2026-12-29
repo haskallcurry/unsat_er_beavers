@@ -17,14 +17,14 @@ Every entry is verified in Lean. A single number is exact. A range gives inclusi
 | 6 |  |  | 5 | 7 | 5 |  |  |  |  |  |
 | 7 |  |  | 6 | 8 | 9 | 6 |  |  |  |  |
 | 8 |  |  | 7 | 11 | 10 | 11 | 7 |  |  |  |
-| 9 |  |  |  | 11 | 13 | 13–17 | 13 | 8 |  |  |
+| 9 |  |  |  | 11 | 13 | 13 | 13 | 8 |  |  |
 | 10 |  |  |  | 11 | 13–19 | 14–20 | 14–21 | 15 | 9 |  |
-| 11 |  |  |  | 11 | 14–20 | 15–25 | 15–29 | 15–25 | 17 | 10 |
-| 12 |  |  |  | 12 | 15–23 | 16–32 | 16–35 | 16–37 | 17–31 | 19 |
-| 13 |  |  |  | 13 | 16–23 | 17–33 | 17–43 | 17–51 | 18–45 | 19–37 |
-| 14 |  |  |  | 13 | 17–23 | 18–40 | 18–53 | 18–59 | 19–63 | 20–53 |
-| 15 |  |  |  | 14 | 18–25 | 19–43 | 19–58 | 19–73 | 20–89 | 21–77 |
-| 16 |  |  |  | 15 | 19–25 | 20–47 | 20–66 | 20–89 | 21–103 | 22–109 |
+| 11 |  |  |  | 11 | 14–20 | 15–25 | 15–25 | 15–25 | 17 | 10 |
+| 12 |  |  |  | 12 | 15–23 | 16–32 | 16–32 | 16–35 | 17–31 | 19 |
+| 13 |  |  |  | 13 | 16–23 | 17–33 | 17–41 | 17–47 | 18–45 | 19–35 |
+| 14 |  |  |  | 13 | 17–23 | 18–40 | 18–53 | 18–54 | 19–61 | 20–53 |
+| 15 |  |  |  | 14 | 18–25 | 19–43 | 19–58 | 19–68 | 20–83 | 21–77 |
+| 16 |  |  |  | 15 | 19–25 | 20–47 | 20–66 | 20–87 | 21–95 | 22–107 |
 
 The command `lake exe bounds --table` prints this table. [Beavers.bounds](Beavers/Bounds.lean) proves that the endpoints enclose B, and [feasible_iff](Beavers/Number.lean) proves the blank-cell rule. The certificate checks run in the Lean kernel.
 
@@ -54,6 +54,8 @@ example : B 5 7 = 9 := B_two (by decide)
 example : B 6 7 = 6 := B_one 6
 example : B 5 8 = 10 := B_five_eight
 example : B 5 9 = 13 := B_five_nine
+example : B 6 9 = 13 := B_six_nine
+example (n : Nat) : B n 9 ≤ 13 := B_nine_upper n
 example : ¬ ∃ F, Eligible 4 17 F := by rw [← feasible_iff]; decide
 example (n : Nat) (h : 3 ≤ n) : B n (2^n - 3) = 2^n - 3 :=
   B_minus_three h
@@ -89,7 +91,7 @@ The clause bound has initial values $T(0),\ldots,T(4)=0,0,1,2,3$ and recurrence 
 | $n=4$ | `fourValue m` (see column 4) | `B_four` |
 | $n=4$, $8\le m\le11$ | $11$ | `B_four_plateau` |
 | $n=5$, $m=8$ | $10$ | `B_five_eight` |
-| $n=5$, $m=9$ | $13$ | `B_five_nine` |
+| $5\le n\le7$, $m=9$ | $13$ | `B_nine_plateau` |
 | $m+2\ge2^n$ | $m-1$ | `B_near` |
 | $n\ge3$, $m=2^n-3$ | $2^n-3$ | `B_minus_three` |
 | $n\ge4$, $m=2^n-4$ | $2^n-4$ | `B_minus_four` |
@@ -132,7 +134,7 @@ Otherwise a binary clause $x\lor y$ in the saturated formula has companions cont
 
 All witness tables can be regenerated with `python3 tools/certificates.py` (Python 3.10+). The script groups prefixes that share witnesses and computes the weights by minimizing the number of decision-tree leaves on each face. Lean checks the certificates in the kernel. Building the project requires only Lean and Lake.
 
-### Nine-clause examples requiring at least thirteen steps
+### Why nine clauses can take thirteen steps
 
 The nine clauses of [NineInput.lean](Beavers/NineInput.lean) exclude these faces of the five-dimensional cube, in order $x_4,x_3,x_2,x_1,x_0$.
 
@@ -157,6 +159,10 @@ The [six-variable example](Beavers/SixNine.lean) excludes these faces, now in or
 ```
 
 Here all four-step prefixes already admit nine-point certificates. The [same pair check](Beavers/PairCertificate.lean) applies to both examples. Together with the seven-variable cycle this gives $B(n,9)\ge13$ for $n=5,6,7$.
+
+[SixNineUpper.lean](Beavers/SixNineUpper.lean) proves the matching upper bound and combines all cases to give **at most 13 steps for any nine clauses**. The six-variable case starts by ruling out units and variables occurring only once in one sign. If every clause has width at least three, [SixNineWide.lean](Beavers/SixNineWide.lean) shows that a hypothetical counterexample has at most five occurrences per variable. Some sign occurs three times. Splitting on it leaves six clauses on five variables, with at most two clauses shortened. Their faces can just cover the cube, so they must partition it. [Partition.lean](Beavers/Partition.lean) proves that a partition into $n+1$ faces using all $n$ coordinates fixes some coordinate in every face. That would give six occurrences of one variable.
+
+With a binary clause, [CoverSixSymmetry.lean](Beavers/CoverSixSymmetry.lean) reduces the initial triples to 41 patterns. The search tracks which clauses can cover an uncovered assignment and which can supply a missing literal. [CoverSixReserve.lean](Beavers/CoverSixReserve.lean) counts how many clauses are needed when these sets of candidates are disjoint. If only one slot remains, all requirements outside those sets must be met by the same clause. [CoverSixSound.lean](Beavers/CoverSixSound.lean) verifies the search, and [CoverTree.lean](Beavers/CoverTree.lean) checks the proofs, allowing later trees to reuse earlier results. Run `python3 tools/cover6.py` to regenerate the hints.
 
 ### Other proof ideas
 

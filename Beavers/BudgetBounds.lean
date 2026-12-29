@@ -66,6 +66,13 @@ theorem B_eight {n} (h : 4 ≤ n) : B n 8 = 11 := by
   rintro F ⟨b,l,u⟩
   exact (Small.eight (Small.Problem.start u b) (List.Subset.refl _) l).finish
 
+theorem B_nine {n} (h : 5 ≤ n) : B n 9 = 13 := by
+  apply Nat.le_antisymm _
+    (Nat.le_trans (Nat.le_trans Certificate.Nine.lower (B_le_budget 5 9)) (B_mono h (Nat.le_refl _)))
+  apply (B_spec n 9).2
+  rintro F ⟨b,l,u⟩
+  exact (Small.nine (Small.Problem.start u b) (List.Subset.refl _) l).finish
+
 theorem B_near {n m} (h : 2^n ≤ m+2) : B n m = min m (2^n)-1 := by
   have := B_lower n m
   by_cases d : 2^n ≤ m

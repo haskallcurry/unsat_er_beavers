@@ -151,6 +151,19 @@ theorem B_five_eight : B 5 8 = 10 := exact_of_bounds (by decide)
 
 theorem B_five_nine : B 5 9 = 13 := exact_of_bounds (by decide)
 
+theorem B_six_nine : B 6 9 = 13 := exact_of_bounds (by decide)
+
+theorem B_nine_upper (n) : B n 9 ≤ 13 := by
+  apply (B_spec n 9).2
+  intro F e
+  exact (Small.nine e.core.toProblem (List.Subset.refl _) (Nat.le_of_eq e.size)).finish
+
+theorem B_nine_plateau {n} (lo : 5 ≤ n) (hi : n ≤ 7) : B n 9 = 13 := by
+  rcases (show n = 5 ∨ n = 6 ∨ n = 7 by omega) with rfl | rfl | rfl
+  · exact B_five_nine
+  · exact B_six_nine
+  · exact B_two (by decide)
+
 theorem B_clauses (n m) : B n m ≤ Small.cap m :=
   Nat.le_trans (B_le_budget n m) (Budget.B_clauses n m)
 

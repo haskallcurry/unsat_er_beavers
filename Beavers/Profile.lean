@@ -1,5 +1,5 @@
 import Beavers.Branch
-import Beavers.NineUpper
+import Beavers.SixNineUpper
 
 namespace Beavers.Small
 
@@ -7,19 +7,8 @@ def cubeCost (n m : Nat) :=
   if m+4 < 2^n then 2^n-5 else if m+3 < 2^n then 2^n-4
   else if m+1 < 2^n then 2^n-3 else if m < 2^n then 2^n-2 else 2^n-1
 
-def clauseCost (m : Nat) := if m = 7 then 9 else if m = 8 then 11 else cap m
-
-theorem clauseCost_ok {F A L H m} (s : Problem F A L) (sub : F ⊆ H) (l : F.length ≤ m) :
-    Prove H A (clauseCost m) := by
-  unfold clauseCost
-  split
-  · subst m; exact seven s.toState sub l
-  split
-  · subst m; exact eight s sub l
-  · exact by_clauses m s.toState sub l
-
 def basic (n m : Nat) :=
-  if n = 4 ∧ m = 7 then 8 else if n = 5 ∧ m = 9 then 13 else min (clauseCost m) (cubeCost n m)
+  if n = 4 ∧ m = 7 then 8 else if 5 ≤ n ∧ m = 9 then 13 else min (clauseCost m) (cubeCost n m)
 
 theorem basic_ok (n m) : Solves n m (basic n m) := by
   intro F A L H s sub e l
@@ -30,8 +19,8 @@ theorem basic_ok (n m) : Solves n m (basic n m) := by
     exact four_seven s sub e l
   split
   · rename_i h
-    obtain ⟨rfl,rfl⟩ := h
-    exact five_nine s sub e l
+    obtain ⟨_,rfl⟩ := h
+    exact nine s sub l
   by_cases a : (clauseCost m) ≤ cubeCost n m
   · rw [Nat.min_eq_left a]
     exact clauseCost_ok s sub l
@@ -56,11 +45,11 @@ Every entry is checked against the proof rules below. -/
 def row : Nat → List Nat
   | 4 => [0,0,1,2,3,5,7,8,11,11,11,11,12,13,13,14,15]
   | 5 => [0,0,1,2,3,5,7,9,11,13,19,20,23,23,23,25,25]
-  | 6 => [0,0,1,2,3,5,7,9,11,18,21,26,32,33,40,43,47]
-  | 7 => [0,0,1,2,3,5,7,9,11,19,23,31,37,47,54,59,67]
-  | 8 => [0,0,1,2,3,5,7,9,11,19,24,32,43,55,65,81,95]
-  | 9 => [0,0,1,2,3,5,7,9,11,19,24,32,45,57,76,99,114]
-  | 10 => [0,0,1,2,3,5,7,9,11,19,24,32,45,58,79,103,134]
+  | 6 => [0,0,1,2,3,5,7,9,11,13,21,26,32,33,40,43,47]
+  | 7 => [0,0,1,2,3,5,7,9,11,13,22,27,36,47,54,59,67]
+  | 8 => [0,0,1,2,3,5,7,9,11,13,23,28,37,50,64,81,95]
+  | 9 => [0,0,1,2,3,5,7,9,11,13,23,29,38,52,66,88,113]
+  | 10 => [0,0,1,2,3,5,7,9,11,13,23,29,38,54,68,91,119]
   | _ => []
 
 def profile (n m : Nat) := (row n)[m]?.getD (basic n m)

@@ -27,6 +27,7 @@ example : B 5 8 = 10 := B_five_eight
 example : B 6 8 = 11 := exact_of_bounds (by decide)
 example : B 7 8 = 7 := exact_of_bounds (by decide)
 example : B 5 9 = 13 := B_five_nine
+example : B 6 9 = 13 := B_six_nine
 example : 20 ≤ B 6 16 := (bounds 6 16).1
 
 end Beavers

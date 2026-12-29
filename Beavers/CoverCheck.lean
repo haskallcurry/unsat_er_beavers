@@ -59,20 +59,20 @@ structure Grid where
   query : List Nat → Nat → Nat → Nat → Nat → Nat × Nat
   certify : List Nat → Nat → Nat
 
-/-- Check a decision tree in preorder using four bits per node.
+/-- Check a decision tree in preorder using a fixed number of bits per node.
 A leaf names an input. An invalid leaf costs more than the budget. -/
-def testTree (d cost : Nat) (L : List Nat) (path stream : Nat) : Nat → Nat × Nat
+def testTree (d cost width : Nat) (L : List Nat) (path stream : Nat) : Nat → Nat × Nat
   | 0 => (cost+1,0)
   | n+1 =>
-    let j := stream &&& 15
+    let j := stream &&& (2^width-1)
     if j < d then
-      let x := testTree d cost L (path ||| 2^j) (stream >>> 4) n
-      let y := testTree d cost L (path ||| 2^(d+j)) x.2 n
+      let x := testTree d cost width L (path ||| 2^j) (stream >>> width) n
+      let y := testTree d cost width L (path ||| 2^(d+j)) x.2 n
       (x.1 + y.1 + 1,y.2)
     else
       match L[j-d]? with
       | none => (cost+1,0)
-      | some c => (if c &&& path == c then 0 else cost+1,stream >>> 4)
+      | some c => (if c &&& path == c then 0 else cost+1,stream >>> width)
 
 def tally (t : Nat × Nat) (c : Nat) := (t.1 ||| c, t.2 ||| (t.1 &&& c))
 

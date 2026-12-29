@@ -58,10 +58,14 @@ theorem hull_eq : IsHull 5 hull := by
       axis_eq bound fit span 4 (by decide) _ (by decide)]
   exact rebuild c (List.mem_range.mpr valid.1) valid
 
+theorem tables : Tables grid :=
+  ⟨by decide,index_ok,fun _ => Nat.lt_of_le_of_lt Nat.and_le_right (by decide),hit_iff,hull_eq⟩
+
 theorem verified : Verified grid 10 := by
-  refine ⟨by decide,index_ok,fun _ => Nat.lt_of_le_of_lt Nat.and_le_right (by decide),
-    hit_iff,hull_eq,pair,?_,?_⟩
-  · intro T L opts stream k h _ _ _ uncovered active ok
+  refine ⟨tables,?_,?_,?_⟩
+  · intro T c d h m n ne
+    exact pair (h.valid _ m) (h.valid _ n) (tables.apart h m n ne) (tables.apart h n m (Ne.symm ne))
+  · intro T L opts stream k h sub _ _ active ok
     let v := stream &&& 31
     have a : v < 32 := Nat.lt_of_le_of_lt Nat.and_le_right (by decide)
     have z : (grid.uncovered L).testBit v := by
@@ -70,7 +74,7 @@ theorem verified : Verified grid 10 := by
       unfold v at no
       exact ok (by change (query L (grid.uncovered L) opts stream k).2 = 0; simp [query,no])
     obtain ⟨c,m,p⟩ := h.cover v a
-    have u : c ∉ L := fun b => (uncovered _ a).mp z _ b p
+    have u : c ∉ L := fun b => (tables.open_iff h sub a).mp z _ b p
     refine ⟨c,m,u,?_⟩
     change (query L (grid.uncovered L) opts stream k).1.testBit (slot c)
     have mem : opts.testBit (slot c) := active _ m u

@@ -192,4 +192,16 @@ theorem eight {F A L H} (s : Problem F A L) (sub : F ⊆ H) (len : F.length ≤ 
   · exact (in_larger (z.one one) gh).mono (by omega)
   exact (in_larger (z.two (by omega)) gh).mono (by omega)
 
+/-- Clause bounds available before the finite cover checks. -/
+def clauseCost (m : Nat) := if m = 7 then 9 else if m = 8 then 11 else cap m
+
+theorem clauseCost_ok {F A L H m} (s : Problem F A L) (sub : F ⊆ H) (l : F.length ≤ m) :
+    Prove H A (clauseCost m) := by
+  unfold clauseCost
+  split
+  · subst m; exact seven s.toState sub l
+  split
+  · subst m; exact eight s sub l
+  · exact by_clauses m s.toState sub l
+
 end Beavers.Small

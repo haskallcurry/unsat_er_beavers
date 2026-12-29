@@ -23,7 +23,7 @@ def query (_ : List Nat) (live opts stream _ : Nat) : Nat × Nat :=
   if live.testBit v then (load through v &&& opts,stream >>> 5) else (0,0)
 
 def certify (L : List Nat) (stream : Nat) :=
-  if (testTree 5 10 L 0 stream 6).1 ≤ 10 then stream >>> 84 else 0
+  if (testTree 5 10 4 L 0 stream 6).1 ≤ 10 then stream >>> 84 else 0
 
 def grid : Grid := ⟨5,232,slot,code,face,load db,first,hull,query,certify⟩
 

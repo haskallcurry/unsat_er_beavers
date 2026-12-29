@@ -7,19 +7,18 @@ The next uncovered vertex must belong to at least one of them. -/
 namespace Beavers.Small.Cover
 open Classical
 
-structure Verified (g : Grid) (cost : Nat) : Prop where
+structure Tables (g : Grid) : Prop where
   positive : 0 < g.d
   index : ∀ {c}, Valid g.d c → g.slot c < g.size ∧ g.code (g.slot c) = c
   bounded : ∀ {c}, Valid g.d c → g.face (g.slot c) < 2^(2^g.d)
   hit : ∀ {c v}, Valid g.d c → v < 2^g.d → ((g.face (g.slot c)).testBit v ↔ Hits g.d c v)
   hull : IsHull g.d g.hull
-  pair : ∀ {c d}, Valid g.d c → Valid g.d d →
-    g.hull (g.face (g.slot c) &&& (cubeMask g.d ^^^ g.face (g.slot d))) = c →
-    g.hull (g.face (g.slot d) &&& (cubeMask g.d ^^^ g.face (g.slot c))) = d →
+
+structure Verified (g : Grid) (cost : Nat) : Prop extends Tables g where
+  pair : ∀ {T c d}, Target g.d T → c ∈ T → d ∈ T → c ≠ d →
     (g.allowedWith (g.slot c)).testBit (g.slot d)
   choose : ∀ {T L} {opts stream k : Nat}, Target g.d T → L ⊆ T → L.Nodup →
     L.length + k = T.length →
-    (∀ v < 2^g.d, (g.uncovered L).testBit v ↔ ∀ c ∈ L, ¬ Hits g.d c v) →
     (∀ c ∈ T, c ∉ L → opts.testBit (g.slot c)) →
     (g.query L (g.uncovered L) opts stream k).2 ≠ 0 →
     ∃ c ∈ T, c ∉ L ∧ (g.query L (g.uncovered L) opts stream k).1.testBit (g.slot c)
@@ -101,9 +100,9 @@ private theorem visit_ok {first act todo opts stream n} {P R : Nat → Prop} {Q 
       have u : first todo ≠ i := by rintro rfl; exact p (sub _ q)
       simp [Nat.testBit_xor,u,all _ q]
 
-namespace Verified
+namespace Tables
 
-variable {g : Grid} {cost} (r : Verified g cost) {T : List Nat} (h : Target g.d T)
+variable {g : Grid} (r : Tables g) {T : List Nat} (h : Target g.d T)
 include r h
 
 theorem private_vertex {c} (m : c ∈ T) : ∃ v < 2^g.d, Private g.d T c v := by
@@ -115,7 +114,7 @@ theorem private_vertex {c} (m : c ∈ T) : ∃ v < 2^g.d, Private g.d T c v := b
   obtain ⟨v,u,g,_⟩ := x (Bool.eq_false_iff.mpr p)
   exact ⟨v,u,g⟩
 
-private theorem apart {c d} (m : c ∈ T) (n : d ∈ T) (ne : c ≠ d) :
+theorem apart {c d} (m : c ∈ T) (n : d ∈ T) (ne : c ≠ d) :
     g.hull (g.face (g.slot c) &&& (cubeMask g.d ^^^ g.face (g.slot d))) = c := by
   have t := h.valid _ m
   have u := h.valid _ n
@@ -129,10 +128,6 @@ private theorem apart {c d} (m : c ∈ T) (n : d ∈ T) (ne : c ≠ d) :
   have q := (r.hit t a).mpr p.1
   have b := Bool.eq_false_iff.mpr (fun x => p.2 d n (Ne.symm ne) ((r.hit u a).mp x))
   simp [Nat.testBit_and,Nat.testBit_xor,univ a,q,b]
-
-private theorem together {c d} (m : c ∈ T) (n : d ∈ T) (ne : c ≠ d) :
-    (g.allowedWith (g.slot c)).testBit (g.slot d) :=
-  r.pair (h.valid _ m) (h.valid _ n) (r.apart h m n ne) (r.apart h n m (Ne.symm ne))
 
 theorem open_iff {L : List Nat} (sub : L ⊆ T) {v} (lt : v < (2^g.d)) :
     (g.uncovered L).testBit v ↔ ∀ d ∈ L, ¬ Hits g.d d v := by
@@ -191,6 +186,12 @@ theorem last {L : List Nat} (sub : L ⊆ T) (len : L.length + 1 = T.length) (nd 
   simp only [e]
   exact ⟨m,n,all⟩
 
+end Tables
+
+namespace Verified
+variable {g : Grid} {cost} (r : Verified g cost) {T : List Nat} (h : Target g.d T)
+include r h
+
 private theorem exhaustive {L : List Nat} {n opts stream B F A}
     (sup : ∀ c ∈ T, Supplied g.d B F A c)
     (len : L.length + n + 1 = T.length) (sub : L ⊆ T) (nd : L.Nodup)
@@ -221,7 +222,7 @@ private theorem exhaustive {L : List Nat} {n opts stream B F A}
     split at ok
     · contradiction
     rename_i nz'
-    have v := r.choose (k := n+2) h sub nd (by omega) (fun _ a => r.open_iff h sub a) active (ne_of_beq_false
+    have v := r.choose (k := n+2) h sub nd (by omega) active (ne_of_beq_false
       (Bool.eq_false_iff.mpr nz'))
     let R (i) := ∃ c ∈ T, c ∉ L ∧ g.slot c = i
     let todo := (g.query L (g.uncovered L) opts stream (n+2)).1
@@ -238,7 +239,7 @@ private theorem exhaustive {L : List Nat} {n opts stream B F A}
       intro d p q
       simp only [List.mem_cons,not_or] at q
       rw [Nat.testBit_and,Bool.and_eq_true]
-      exact ⟨rd _ ⟨d,p,q.2,rfl⟩,r.together h m p (Ne.symm q.1)⟩
+      exact ⟨rd _ ⟨d,p,q.2,rfl⟩,r.pair h m p (Ne.symm q.1)⟩
 
 theorem solve {L : List Nat} {stream B F A n} (sup : ∀ c ∈ T, Supplied g.d B F A c)
     (len : L.length + n + 1 = T.length) (sub : L ⊆ T) (nd : L.Nodup)
@@ -256,7 +257,7 @@ theorem solve {L : List Nat} {stream B F A n} (sup : ∀ c ∈ T, Supplied g.d B
       obtain ⟨p,q⟩ := List.cons_subset.mp sub
       change (g.allowed L &&& g.allowedWith (g.slot d)).testBit _ = true
       rw [Nat.testBit_and,Bool.and_eq_true]
-      exact ⟨ih q w,r.together h p m (Ne.symm ne)⟩
+      exact ⟨ih q w,r.pair h p m (Ne.symm ne)⟩
   · exact (eq_of_beq ok) ▸ (by decide : (1 : Nat) ≠ 0)
 
 end Verified
