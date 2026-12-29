@@ -1,200 +1,179 @@
-import Beavers.Domination
-import Beavers.Profile
-import Beavers.Eight
-import Beavers.Nine
-import Beavers.Seven
-import Beavers.Restriction
+import Beavers.BudgetBounds
+import Beavers.ExactCycle
+import Beavers.FourNine
+import Beavers.FourTen
+import Beavers.FiveEight
 
+/-! Computable bounds for the exact dimensions. Lower bounds may be
+transported only by constructions which use the required number of
+additional variables and clauses. -/
 namespace Beavers
 
-theorem B_clauses (n m) : B n m ≤ Small.cap m := by
-  apply (B_spec n m).2
-  rintro F ⟨_,l,u⟩
-  exact (Small.by_clauses m (Small.initial u) (List.Subset.refl _) l).finish
-
-theorem B_below {n m} (h : m < 2^n) : B n m ≤ 2^n-2 := by
-  apply (B_spec n m).2
-  rintro F ⟨b,l,u⟩
-  exact (Near.one b u (by omega)).finish
-
-theorem B_below_two {n m} (h : m+1 < 2^n) : B n m ≤ 2^n-3 := by
-  apply (B_spec n m).2
-  rintro F ⟨b,l,u⟩
-  exact (Near.two_of_length b u (by omega)).finish
-
-theorem B_below_four {n m} (h : m+3 < 2^n) : B n m ≤ 2^n-4 := by
-  apply (B_spec n m).2
-  rintro F ⟨b,l,u⟩
-  exact (Near.three_of_length b u (by omega)).finish
-
-theorem B_minus_four {n} (h : 4 ≤ n) : B n (2^n-4) = 2^n-4 := by
-  have p : 16 ≤ 2^n := Nat.pow_le_pow_right (by decide : 0 < 2) h
-  have u := B_below_four (n := n) (m := 2^n-4) (by omega)
-  have l := B_extend (n := 3) (N := n) (m := 5) (k := 2^n-9) (by decide) (by omega) (by omega)
-  rw [show 5+(2^n-9) = 2^n-4 by omega] at l
-  have a := Cycle.lower (n := 3) (m := 5) (t := 2) (by decide) (by decide)
-  omega
-
-theorem B_below_five {n m} (h : m+4 < 2^n) : B n m ≤ 2^n-5 := by
-  apply (B_spec n m).2
-  rintro F ⟨b,l,u⟩
-  exact (Near.four_of_length b u (by omega)).finish
-
-theorem B_minus_five {n} (h : 4 ≤ n) : B n (2^n-5) = 2^n-5 := by
-  have p : 16 ≤ 2^n := Nat.pow_le_pow_right (by decide : 0 < 2) h
-  have u := B_below_five (n := n) (m := 2^n-5) (by omega)
-  have l := B_extend (n := 3) (N := n) (m := 5) (k := 2^n-10) (by decide) (by omega) (by omega)
-  rw [show 5+(2^n-10) = 2^n-5 by omega] at l
-  have a := Cycle.lower (n := 3) (m := 5) (t := 2) (by decide) (by decide)
-  omega
-
-theorem B_five {n} (h : 3 ≤ n) : B n 5 = 5 :=
-  Nat.le_antisymm (B_clauses n 5) (Cycle.lower (t := 2) h (by decide))
-
-theorem B_six {n} (h : 4 ≤ n) : B n 6 = 7 :=
-  Nat.le_antisymm (B_clauses n 6) (Cycle.lower (t := 3) h (by decide))
-
-theorem B_seven {n} (h : 5 ≤ n) : B n 7 = 9 := by
-  apply Nat.le_antisymm _ (Cycle.lower (t := 4) h (by decide))
-  apply (B_spec n 7).2
-  rintro F ⟨_,l,u⟩
-  exact (Small.seven (Small.initial u) (List.Subset.refl _) l).finish
-
-theorem B_eight {n} (h : 4 ≤ n) : B n 8 = 11 := by
-  apply Nat.le_antisymm _ (Nat.le_trans Certificate.Eight.lower (B_mono h (Nat.le_refl _)))
-  apply (B_spec n 8).2
-  rintro F ⟨b,l,u⟩
-  exact (Small.eight (Small.Problem.start u b) (List.Subset.refl _) l).finish
-
-theorem B_near {n m} (h : 2^n ≤ m+2) : B n m = min m (2^n)-1 := by
-  have := B_lower n m
-  by_cases d : 2^n ≤ m
-  · rw [B_dense d]; omega
-  by_cases a : m+1 < 2^n
-  · have := B_below_two a; omega
-  · have := B_below (show m < 2^n by omega); omega
-
-theorem B_minus_three {n} (h : 3 ≤ n) : B n (2^n-3) = 2^n-3 := by
-  have p : 8 ≤ 2^n := Nat.pow_le_pow_right (by decide : 0 < 2) h
-  have u := B_below_two (n := n) (m := 2^n-3) (by omega)
-  have l := B_extend (n := 3) (m := 5) (k := 2^n-8) (by decide) h (by omega)
-  rw [B_five (by decide),show 5+(2^n-8) = 2^n-3 by omega] at l
-  omega
-
-theorem B_three (m) : B 3 m = if m = 5 then 5 else min m 8 - 1 := by
-  split
-  · subst m; exact B_five (by decide)
-  · by_cases s : m ≤ 4
-    · exact B_small s
-    · exact B_near (by omega)
-
-/-- Use a cycle on t+1 variables, then lift with as many extra clauses
-as the remaining variables and clause budget allow. -/
-def cycleBound (n m t : Nat) : Nat :=
-  if t+1 ≤ n ∧ t+3 ≤ m then
-    2*t+1 + min (m-(t+3)) (2^n-2^(t+1))
-  else 0
-
-theorem cycleBound_le (n m t) : cycleBound n m t ≤ B n m := by
-  unfold cycleBound
-  split
-  · rename_i h
-    let k := min (m-(t+3)) (2^n-2^(t+1))
-    have p : 2^(t+1) ≤ 2^n := Nat.pow_le_pow_right (by decide) h.1
-    have a := B_extend (n := t+1) (m := t+3) (k := k) (by omega) h.1 (by unfold k; omega)
-    have b := B_mono (n := n) (n' := n) (m := t+3+k) (m' := m) (by omega) (by unfold k; omega)
-    have c := Cycle.lower (n := t+1) (m := t+3) (t := t) (by omega) (by omega)
-    change 2*t+1+k ≤ _
-    omega
-  · exact Nat.zero_le _
-
-/-- Lift a concrete witness at (v,c) using any spare variables and clauses. -/
 def witnessBound (v c cost n m : Nat) :=
-  if v ≤ n ∧ c ≤ m then cost + min (m-c) (2^n-2^v) else 0
+  if v ≤ n ∧ c ≤ m ∧ n-v ≤ m-c ∧ 2^v+(m-c) ≤ 2^n then cost+(m-c) else 0
 
-theorem witnessBound_le {v c cost} (a : 0 < c) (t : cost ≤ B v c) (n m) :
+theorem witnessBound_le {v c cost} (ok : feasible v c) (t : cost ≤ B v c) (n m) :
     witnessBound v c cost n m ≤ B n m := by
   unfold witnessBound
   split
   · rename_i h
-    let k := min (m-c) (2^n-2^v)
-    have p : 2^v ≤ 2^n := Nat.pow_le_pow_right (by decide) h.1
-    have e := B_extend (n := v) (m := c) (k := k) a h.1 (by unfold k; omega)
-    have b := B_mono (n := n) (n' := n) (m := c+k) (m' := m) (by omega) (by unfold k; omega)
-    change cost+k ≤ _
+    have e := B_extend ok h.1 h.2.2.1 h.2.2.2
+    rw [Nat.add_sub_of_le h.2.1] at e
     omega
   · exact Nat.zero_le _
 
-/-- The irreducible matching on the four-dimensional cube, optionally lifted. -/
-def matchingBound := witnessBound 4 8 11
+def cycleBound (n m v : Nat) :=
+  if 2 ≤ v then witnessBound v (v+2) (2*v-1) n m else 0
 
-theorem matchingBound_le (n m) : matchingBound n m ≤ B n m :=
-  witnessBound_le (by decide) Certificate.Eight.lower n m
-
-def initialBound (n m : Nat) :=
-  if n = 4 ∧ m = 7 then 8
-  else max (witnessBound 5 9 13 n m) (max (matchingBound n m) (min m (2^n)-1))
-
-theorem initialBound_le (n m) : initialBound n m ≤ B n m := by
-  unfold initialBound
+theorem cycleBound_le (n m v) : cycleBound n m v ≤ B n m := by
+  unfold cycleBound
   split
   · rename_i h
-    obtain ⟨rfl,rfl⟩ := h
-    exact Certificate.Seven.lower
-  · exact Nat.max_le.mpr ⟨witnessBound_le (by decide) Certificate.Nine.lower n m,
-      Nat.max_le.mpr ⟨matchingBound_le n m,B_lower n m⟩⟩
+    have ok : feasible v (v+2) := by
+      match v with
+      | 0 => omega
+      | v+1 => exact (Cycle.eligible (n := v) (by omega)).feasible
+    exact witnessBound_le ok (Nat.le_of_eq (B_two h).symm) n m
+  · exact Nat.zero_le _
+
+/-- A concrete lower bound at exact dimensions, together with the
+proof which justifies using it anywhere in the table. -/
+structure Witness where
+  vars : Nat
+  clauses : Nat
+  cost : Nat
+  ok : feasible vars clauses
+  proof : cost ≤ B vars clauses
+
+def witnesses : List Witness :=
+  [⟨4,7,8,by decide,Certificate.Seven.lower⟩,
+   ⟨4,8,11,by decide,Certificate.Eight.lower⟩,
+   ⟨4,9,11,by decide,Certificate.FourNine.lower⟩,
+   ⟨4,10,11,by decide,Certificate.FourTen.lower⟩,
+   ⟨5,8,10,by decide,Certificate.FiveEight.lower⟩,
+   ⟨5,9,13,by decide,Certificate.Nine.lower⟩]
+
+def initialBound (n m : Nat) :=
+  (witnesses.map fun w => witnessBound w.vars w.clauses w.cost n m).foldr max (m-1)
+
+theorem initialBound_le {n m} (ok : feasible n m) : initialBound n m ≤ B n m := by
+  unfold initialBound
+  generalize witnesses = W
+  induction W with
+  | nil => exact B_lower ok
+  | cons w W ih =>
+    exact Nat.max_le.mpr ⟨witnessBound_le w.ok w.proof n m,ih⟩
 
 def lower (n m : Nat) : Nat :=
-  ((List.range n).map (cycleBound n m)).foldr max (initialBound n m)
-
-theorem B_profile (n m) : B n m ≤ Small.profile n m := by
-  apply (B_spec n m).2
-  rintro F ⟨b,l,u⟩
-  exact (Small.profile_ok n m (Small.Problem.start u b) (List.Subset.refl _)
-    List.length_range l).finish
+  if feasible n m then
+    ((List.range (n+1)).map (cycleBound n m)).foldr max (initialBound n m)
+  else 0
 
 def upper (n m : Nat) :=
-  if 4 ≤ m ∧ m-2 ≤ n then max (Small.profile (m-3) m) (2*m-5)
-  else Small.profile n m
+  if feasible n m then
+    if m = n+1 then n else if m = n+2 then 2*n-1 else Budget.upper n m
+  else 0
 
 theorem bounds (n m) : lower n m ≤ B n m ∧ B n m ≤ upper n m := by
-  constructor
-  · suffices aux : ∀ L : List Nat, (L.map (cycleBound n m)).foldr max (initialBound n m) ≤ B n m
-      from aux _
-    intro L
-    induction L with
-    | nil => exact initialBound_le n m
-    | cons t L ih =>
-      simp only [List.map_cons,List.foldr_cons]
-      exact Nat.max_le.mpr ⟨cycleBound_le n m t,ih⟩
-  · unfold upper
-    split
-    · rename_i h
-      rw [B_cut h.1 h.2]
-      have := B_profile (m-3) m
-      omega
-    · exact B_profile n m
+  by_cases ok : feasible n m
+  · simp only [lower,upper,ok,↓reduceIte]
+    constructor
+    · suffices aux : ∀ L : List Nat, (L.map (cycleBound n m)).foldr max (initialBound n m) ≤ B n m
+        from aux _
+      intro L
+      induction L with
+      | nil => exact initialBound_le ok
+      | cons t L ih =>
+        simp only [List.map_cons,List.foldr_cons]
+        exact Nat.max_le.mpr ⟨cycleBound_le n m t,ih⟩
+    · split
+      · subst m; exact Nat.le_of_eq (B_one n)
+      split
+      · subst m
+        have h : 2 ≤ n := by
+          match n with
+          | 0 | 1 => contradiction
+          | _+2 => omega
+        exact Nat.le_of_eq (B_two h)
+      · exact Nat.le_trans (B_le_budget n m) (Budget.bounds n m).2
+  · simp [lower,upper,ok,B_empty ok]
 
 theorem exact_of_bounds {n m a : Nat} (h : lower n m = a ∧ upper n m = a) : B n m = a := by
   have := bounds n m
   omega
 
-theorem B_four_plateau {m} (lo : 8 ≤ m) (hi : m ≤ 11) : B 4 m = 11 :=
-  Nat.le_antisymm (Nat.le_trans (B_mono (Nat.le_refl _) hi) (bounds 4 11).2)
-    (Nat.le_trans Certificate.Eight.lower (B_mono (Nat.le_refl _) lo))
+theorem B_near {n m} (ok : feasible n m) (h : 2^n ≤ m+2) : B n m = m-1 := by
+  have a := B_le_budget n m
+  rw [Budget.B_near h] at a
+  exact Nat.le_antisymm (by omega) (B_lower ok)
+
+theorem B_three (m) : B 3 m = if feasible 3 m then (if m = 5 then 5 else m-1) else 0 := by
+  by_cases ok : feasible 3 m
+  · simp only [ok,↓reduceIte]
+    simp [feasible] at ok
+    match m with
+    | 4 => exact B_one 3
+    | 5 => exact B_two (by decide : 2 ≤ 3)
+    | 6 | 7 | 8 => exact exact_of_bounds (a := _) (by decide)
+    | 0 | 1 | 2 | 3 | _+9 => omega
+  · simp [ok,B_empty ok]
 
 def fourValue (m : Nat) :=
-  if m ≤ 4 then m-1 else if m = 5 then 5 else if m ≤ 7 then m+1
-  else if m ≤ 11 then 11 else if m ≤ 13 then m else min m 16 - 1
+  if feasible 4 m then
+    if m = 5 then 4 else if m ≤ 7 then m+1 else if m ≤ 11 then 11
+    else if m ≤ 13 then m else m-1
+  else 0
 
 theorem B_four (m) : B 4 m = fourValue m := by
-  by_cases sm : m < 16
-  · have eq : ∀ j ∈ List.range 16, lower 4 j = fourValue j ∧ upper 4 j = fourValue j :=
+  by_cases sm : m ≤ 16
+  · have eq : ∀ j ∈ List.range 17, lower 4 j = fourValue j ∧ upper 4 j = fourValue j :=
       by decide +kernel
-    exact exact_of_bounds (eq m (List.mem_range.mpr sm))
-  · rw [B_dense (by change 16 ≤ m; omega)]
-    unfold fourValue
-    change 16-1 = _
-    (repeat' split) <;> omega
+    exact exact_of_bounds (eq m (List.mem_range.mpr (by omega)))
+  have no : ¬ feasible 4 m := by simp [feasible]; omega
+  simp [B_empty no,fourValue,no]
+
+theorem B_four_plateau {m} (lo : 8 ≤ m) (hi : m ≤ 11) : B 4 m = 11 := by
+  rw [B_four]
+  simp [fourValue,feasible,show 4 < m by omega,show m ≤ 16 by omega,
+    show m ≠ 5 by omega,show ¬m ≤ 7 by omega,hi]
+
+theorem B_clauses (n m) : B n m ≤ Small.cap m :=
+  Nat.le_trans (B_le_budget n m) (Budget.B_clauses n m)
+
+theorem B_small {n m} (ok : feasible n m) (h : m ≤ 4) : B n m = m-1 := by
+  have t := B_le_budget n m
+  rw [Budget.B_small h] at t
+  exact Nat.le_antisymm (by omega) (B_lower ok)
+
+private theorem from_three {n m} (lo : n+2 ≤ m) (hi : m+3 ≤ 2^n) (hn : 3 ≤ n) :
+    m ≤ B n m := by
+  have t := B_extend (n := 3) (m := 5) (k := m-5) (by decide) hn (by omega) (by omega)
+  rw [B_two (by decide : 2 ≤ 3),show 5+(m-5) = m by omega] at t
+  omega
+
+private theorem room {n} (hn : 4 ≤ n) : n+7 ≤ 2^n := by
+  induction hn with
+  | refl => decide
+  | step h ih => rw [Nat.pow_succ]; omega
+
+theorem B_minus_three {n} (h : 3 ≤ n) : B n (2^n-3) = 2^n-3 := by
+  have t := B_le_budget n (2^n-3)
+  rw [Budget.B_minus_three h] at t
+  by_cases a : n = 3
+  · subst n; exact B_two (by decide : 2 ≤ 3)
+  have := room (n := n) (by omega)
+  exact Nat.le_antisymm t (from_three (by omega) (by omega) h)
+
+theorem B_minus_four {n} (h : 4 ≤ n) : B n (2^n-4) = 2^n-4 := by
+  have t := B_le_budget n (2^n-4)
+  rw [Budget.B_minus_four h] at t
+  have := room h
+  exact Nat.le_antisymm t (from_three (by omega) (by omega) (by omega))
+
+theorem B_minus_five {n} (h : 4 ≤ n) : B n (2^n-5) = 2^n-5 := by
+  have t := B_le_budget n (2^n-5)
+  rw [Budget.B_minus_five h] at t
+  have := room h
+  exact Nat.le_antisymm t (from_three (by omega) (by omega) (by omega))
 
 end Beavers

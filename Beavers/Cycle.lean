@@ -1,4 +1,4 @@
-import Beavers.Number
+import Beavers.Budget
 import Beavers.Polarity
 
 namespace Beavers
@@ -116,10 +116,10 @@ theorem minimum (n) : Minimum (formula n) (2*n+1) := by
   have := polarity_lower (retains n true) (retains n false) p
   omega
 
-theorem lower {n m t} (hn : t+1 ≤ n) (hm : t+3 ≤ m) : 2*t+1 ≤ B n m := by
-  have e : Eligible n m (formula t) :=
+theorem budget_lower {n m t} (hn : t+1 ≤ n) (hm : t+3 ≤ m) : 2*t+1 ≤ Budget.B n m := by
+  have e : Budget.Eligible n m (formula t) :=
     ⟨fun i p => Nat.lt_of_lt_of_le (bounded t i p) hn,by simpa using hm,sound (upper t)⟩
-  exact (minimum t).2 _ ((B_spec n m).1 _ e)
+  exact (minimum t).2 _ ((Budget.B_spec n m).1 _ e)
 
 end Cycle
 end Beavers

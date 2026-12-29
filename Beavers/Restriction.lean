@@ -1,4 +1,4 @@
-import Beavers.Number
+import Beavers.Budget
 
 /-! Set some variables to true. A marked clause is satisfied by the restriction.
 We track two costs simultaneously. Resolutions with no marked parent
@@ -280,7 +280,7 @@ theorem joined_cost {F H n j k} (f : Hard F n) (b : Bounded H n) (h : Minimum H 
 
 end Beavers.Restriction
 
-namespace Beavers
+namespace Beavers.Budget
 
 /-- Add one selector variable and k clauses, increasing the minimum
 refutation cost by at least k. -/
@@ -312,6 +312,45 @@ theorem B_extend {n m N k : Nat} (hm : 0 < m) (hn : n ≤ N)
     rw [eq] at b
     change B n m + k ≤ B (N+1) (m+k)
     have : j ≤ k := Nat.min_le_left _ _
+    omega
+
+end Beavers.Budget
+
+namespace Beavers
+
+/-- Each new selector must actually occur, so both sides are nonempty. -/
+theorem B_lift {n m k : Nat} (ok : feasible n m) (pos : 1 ≤ k) (hk : k ≤ 2^n) :
+    B n m + k ≤ B (n+1) (m+k) := by
+  obtain ⟨F,f,l⟩ := hard_exists n k pos hk
+  obtain ⟨H,e,h⟩ := (max_min n m ok).1
+  have t := Restriction.joined_cost f e.bound h ((B_spec _ _).1 _ (e.join f l))
+  rwa [l] at t
+
+/-- Each additional variable needs at least one additional clause.
+The maximum number we can add is the difference of the cube sizes. -/
+theorem B_extend {n m N k : Nat} (ok : feasible n m) (hn : n ≤ N)
+    (lo : N-n ≤ k) (hi : 2^n + k ≤ 2^N) : B n m + k ≤ B N (m+k) := by
+  induction hn generalizing k with
+  | refl => have : k = 0 := by omega
+            simp [this]
+  | @step N h ih =>
+    rw [Nat.pow_succ] at hi
+    have le : 2^n + (N-n) ≤ 2^N := by
+      clear hi lo ih
+      induction h with
+      | refl => simp
+      | @step a h ih =>
+        rw [Nat.pow_succ]; have := Nat.two_pow_pos a; omega
+    let j := min (k-(N-n)) (2^N)
+    change n ≤ N at h
+    have enough : (N-n)+1 ≤ k := by omega
+    have one : 1 ≤ j := by have := Nat.two_pow_pos N; unfold j; omega
+    have prev := ih (k := k-j) (by unfold j; omega) (by unfold j; omega)
+    have v : feasible N (m+(k-j)) := by simp [feasible] at ok ⊢; unfold j; omega
+    have add := B_lift v one (Nat.min_le_right _ _)
+    have eq : m+(k-j)+j = m+k := by unfold j; omega
+    rw [eq] at add
+    change B n m + k ≤ B (N+1) (m+k)
     omega
 
 end Beavers

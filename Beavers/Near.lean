@@ -1,4 +1,4 @@
-import Beavers.Number
+import Beavers.Upper
 import Beavers.Packing
 
 namespace Beavers.Near

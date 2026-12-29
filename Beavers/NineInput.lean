@@ -70,21 +70,4 @@ theorem gate : GateWeight formula 9 := by
     obtain ⟨p,m,rfl⟩ := List.mem_map.mp r
     simp [off (Nat.le_of_not_gt a) m,off (Nat.le_of_not_gt b) m]
 
-theorem unsat : Unsat formula := by
-  have t : ∀ a b c d e : Bool, ∃ x ∈ inputs, ∀ i ∈ List.range 5,
-      x.testBit (index (i,[a,b,c,d,e][i]?.getD false)) = false := by decide +kernel
-  intro v m
-  obtain ⟨x,p,h⟩ := t (v 0) (v 1) (v 2) (v 3) (v 4)
-  obtain ⟨⟨i,z⟩,⟨hi,q⟩,e⟩ := m (decode 5 x) (List.mem_map_of_mem p)
-  change i < 5 at hi
-  change v i = z at e
-  subst z
-  have eq : [v 0,v 1,v 2,v 3,v 4][i]?.getD false = v i := by
-    match i with
-    | 0 | 1 | 2 | 3 | 4 => rfl
-    | _+5 => omega
-  have f := h i (List.mem_range.mpr hi)
-  rw [eq] at f
-  exact Bool.noConfusion (q.symm.trans f)
-
 end Beavers.Certificate.Nine

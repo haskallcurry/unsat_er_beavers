@@ -2,7 +2,7 @@ import Beavers.Rename
 import Beavers.Singular
 import Beavers.Cycle
 
-/-! The two blank regions of the table. Extra clauses never help beyond
+/-! Dominated cells for the auxiliary budget maximum. Extra clauses never help beyond
 the number of assignments. For m ≥ 4, extra variables never help beyond
 m-2. At that boundary the cycle already realizes the largest possible
 cost of a minimal core with at most two more clauses than variables. -/
@@ -16,6 +16,8 @@ theorem Small.Core.minimum_one {F L} (s : Core F empty L) (h : F.length = L.leng
   obtain ⟨S,sub,l,u⟩ := d.core a
   have := s.minimal _ sub (initial u)
   omega
+
+namespace Budget
 
 theorem B_cut {n m} (hm : 4 ≤ m) (hn : m-2 ≤ n) :
     B n m = max (B (m-3) m) (2*m-5) := by
@@ -33,7 +35,7 @@ theorem B_cut {n m} (hm : 4 ≤ m) (hn : m-2 ≤ n) :
     · exact (in_larger (s.one h) g).finish.mono (by omega)
     exact (in_larger (s.two (by omega)) g).finish.mono (by omega)
   · apply Nat.max_le.mpr
-    have := Cycle.lower (n := n) (m := m) (t := m-3) (by omega) (by omega)
+    have := Cycle.budget_lower (n := n) (m := m) (t := m-3) (by omega) (by omega)
     exact ⟨B_mono (by omega) (Nat.le_refl _),by omega⟩
 
 theorem B_stable {n m} (hm : 4 ≤ m) (hn : m-2 ≤ n) : B n m = B (m-2) m := by
@@ -60,4 +62,5 @@ theorem dominated_eq {n m} (hn : 0 < n) (hm : 2 ≤ m) (h : dominated n m) :
     | 0 | 1 | _+4 => omega
   omega
 
+end Budget
 end Beavers

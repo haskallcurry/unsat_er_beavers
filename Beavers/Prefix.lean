@@ -1,19 +1,33 @@
 import Beavers.Certificate
 
-/-! A prefix checker for five variables. An additional resolution is
-checked where the nine-point certificate is too strong. -/
+/-! A prefix checker for ordinary resolution. Where no certificate with
+k+1 points is available, check one more resolution with k points. -/
 namespace Beavers.Certificate.Prefix
 
-def emit (c d : Nat) (tail : List Nat) : List Nat :=
+def evenMask : Nat → Nat
+  | 0 => 0
+  | n+1 => evenMask n ||| (2^(2*n))
+
+private theorem evenMask_bit (n j : Nat) :
+    (evenMask n).testBit j = decide (j < 2*n ∧ j = 2*(j/2)) := by
+  induction n with
+  | zero => simp [evenMask]
+  | succ n ih =>
+    rw [evenMask,Nat.testBit_or,ih,Nat.testBit_two_pow]
+    apply Bool.eq_iff_iff.mpr
+    simp only [Bool.or_eq_true,decide_eq_true_eq]
+    omega
+
+def emit (N c d : Nat) (tail : List Nat) : List Nat :=
   let u := c ||| d
-  let v := u &&& (u >>> 1) &&& 341
-  if v == 0 || (v &&& (v-1)) != 0 then tail else (u ^^^ (v*3)) :: tail
+  let v := u &&& (u >>> 1) &&& evenMask N
+  if v == 0 || (v &&& (v-1)) != 0 then tail else (u ^^^ v ^^^ (v*2)) :: tail
 
-def newMoves (c : Nat) (L tail : List Nat) := L.foldr (emit c) tail
+def newMoves (N : Nat) (c : Nat) (L tail : List Nat) := L.foldr (emit N c) tail
 
-def allMoves : List Nat → List Nat
+def allMoves (N : Nat) : List Nat → List Nat
   | [] => []
-  | c :: L => newMoves c L (allMoves L)
+  | c :: L => newMoves N c L (allMoves N L)
 
 def fallback (db size : Nat) (L moves : List Nat) : Bool :=
   let mask := L.foldr (fun c m => m &&& lookup db size c) (2^size-1)
@@ -26,28 +40,30 @@ def visit (f : Nat → List Nat → Bool) : List Nat → Bool
   | [] => true
   | c :: tail => f c tail && visit f tail
 
-def test (db size db' size' : Nat) (L moves : List Nat) (mask : Nat) (d : Nat) : Bool :=
+def test (N : Nat) (db size db' size' : Nat) (L moves : List Nat) (mask : Nat) (d : Nat) : Bool :=
   match d with
   | 0 => mask != 0 || fallback db' size' L moves
-  | t+1 => mask != 0 && visit (fun r tail =>
-      test db size db' size' (r :: L) (newMoves r L tail)
+  | t+1 => (mask != 0 || L.all (· != 0)) && visit (fun r tail =>
+      test N db size db' size' (r :: L) (newMoves N r L tail)
         (mask &&& lookup db size r) t) moves
 
 def Clean (C : Clause) := ¬ ∃ i, C (i,true) ∧ C (i,false)
 
+variable {N : Nat}
+
 private theorem unique {c d i}
-    (p : decode 5 c (i,true)) (q : decode 5 d (i,false))
-    (ok : Clean (resolve (decode 5 c) (decode 5 d) i)) :
-    (c ||| d) &&& ((c ||| d) >>> 1) &&& 341 = 2^(2*i) := by
-  have pat : ∀ j ∈ List.range 10, (341 : Nat).testBit j = decide (j = 2*(j/2)) := by decide
+    (p : decode N c (i,true)) (q : decode N d (i,false))
+    (ok : Clean (resolve (decode N c) (decode N d) i)) :
+    (c ||| d) &&& ((c ||| d) >>> 1) &&& evenMask N = 2^(2*i) := by
   apply Nat.eq_of_testBit_eq
   intro j
   rw [Nat.testBit_and,Nat.testBit_and,Nat.testBit_shiftRight,Nat.testBit_two_pow]
-  by_cases t : j < 10
-  · rw [pat j (List.mem_range.mpr t)]
+  rw [evenMask_bit]
+  by_cases t : j < 2*N
+  · simp only [t,true_and]
     by_cases h : j = 2*(j/2)
     · let k := j/2
-      have hk : k < 5 := by unfold k; omega
+      have hk : k < N := by unfold k; omega
       change j = 2*k at h
       by_cases eq : i = k
       · subst i
@@ -75,19 +91,16 @@ private theorem unique {c d i}
           · exact Or.inr ⟨⟨hk,u⟩,by simp [Ne.symm eq]⟩
     · simp [h,show 2*i ≠ j by omega]
   have hi := p.1
-  have f : (341 : Nat).testBit j = false :=
-    Nat.testBit_lt_two_pow (Nat.lt_of_lt_of_le (by decide : 341 < 2^10)
-      (Nat.pow_le_pow_right (by decide) (by omega)))
-  simp [f,show 2*i ≠ j by omega]
+  simp [t,show 2*i ≠ j by omega]
 
-private theorem emit_ok {c d i} (a : Clean (decode 5 c)) (b : Clean (decode 5 d))
-    (p : decode 5 c (i,true)) (q : decode 5 d (i,false))
-    (ok : Clean (resolve (decode 5 c) (decode 5 d) i)) (tail) :
-    combine c d i ∈ emit c d tail := by
-  have g : ∀ i ∈ List.range 5, (2^(2*i) : Nat) ≠ 0 ∧
-      2^(2*i) &&& (2^(2*i)-1) = 0 ∧ 2^(2*i)*3 = (2^(2*i) ^^^ 2^(2*i+1)) := by decide
-  obtain ⟨ne,and,eq⟩ := g i (List.mem_range.mpr p.1)
-  simp only [emit,unique p q ok,and,eq,beq_eq_false_iff_ne.mpr ne, bne_self_eq_false,
+private theorem emit_ok {c d i} (a : Clean (decode N c)) (b : Clean (decode N d))
+    (p : decode N c (i,true)) (q : decode N d (i,false))
+    (ok : Clean (resolve (decode N c) (decode N d) i)) (tail) :
+    combine c d i ∈ emit N c d tail := by
+  have ne := Nat.ne_of_gt (Nat.two_pow_pos (2*i))
+  have and : (2^(2*i) : Nat) &&& (2^(2*i)-1) = 0 := by
+    rw [Nat.and_two_pow_sub_one_eq_mod,Nat.mod_self]
+  simp only [emit,unique p q ok,and,← Nat.pow_succ,beq_eq_false_iff_ne.mpr ne, bne_self_eq_false,
     Bool.false_or,Bool.false_eq_true,↓reduceIte]
   apply List.mem_cons.mpr
   left
@@ -103,18 +116,18 @@ private theorem emit_ok {c d i} (a : Clean (decode 5 c)) (b : Clean (decode 5 d)
   · subst j; simp [combine,Nat.testBit_or,Nat.testBit_xor,v,x]
   simp [combine,Nat.testBit_or,Nat.testBit_xor,e,f]
 
-def Good (L : List Nat) := ∀ c ∈ L, Clean (decode 5 c)
-def Legal (L : List Nat) (x : Nat) :=
-  ∃ c ∈ L, ∃ d ∈ L, ∃ i, decode 5 c (i,true) ∧ decode 5 d (i,false) ∧
-    Clean (resolve (decode 5 c) (decode 5 d) i) ∧ x = combine c d i
+def Good (N : Nat) (L : List Nat) := ∀ c ∈ L, Clean (decode N c)
+def Legal (N : Nat) (L : List Nat) (x : Nat) :=
+  ∃ c ∈ L, ∃ d ∈ L, ∃ i, decode N c (i,true) ∧ decode N d (i,false) ∧
+    Clean (resolve (decode N c) (decode N d) i) ∧ x = combine c d i
 
-private theorem old {x L t} (c) (m : x ∈ t) : x ∈ newMoves c L t := by
+private theorem old {x L t} (c) (m : x ∈ t) : x ∈ newMoves N c L t := by
   induction L with
   | nil => exact m
   | cons d L ih => simp only [newMoves,List.foldr_cons,emit]; split <;> simp [newMoves] at ih ⊢ <;> simp [ih]
 
-private theorem at_pair {c d L x} (m : d ∈ L) (a : ∀ t, x ∈ emit c d t) (t) :
-    x ∈ newMoves c L t := by
+private theorem at_pair {c d L x} (m : d ∈ L) (a : ∀ t, x ∈ emit N c d t) (t) :
+    x ∈ newMoves N c L t := by
   induction L with
   | nil => simp at m
   | cons j L ih =>
@@ -124,8 +137,8 @@ private theorem at_pair {c d L x} (m : d ∈ L) (a : ∀ t, x ∈ emit c d t) (t
       simp only [newMoves,List.foldr_cons,emit] at h ⊢
       split <;> simp [h]
 
-private theorem cases_legal {L x r} (g : Good (r :: L)) (a : Legal (r :: L) x)
-    (tail) : x ∈ newMoves r L tail ∨ Legal L x := by
+private theorem cases_legal {L x r} (g : Good N (r :: L)) (a : Legal N (r :: L) x)
+    (tail) : x ∈ newMoves N r L tail ∨ Legal N L x := by
   obtain ⟨c,m,d,n,i,p,q,z,rfl⟩ := a
   have b := g c m
   have h := g d n
@@ -137,25 +150,25 @@ private theorem cases_legal {L x r} (g : Good (r :: L)) (a : Legal (r :: L) x)
     · left
       apply at_pair m₀ _ tail
       intro t
-      have e : emit d c t = emit c d t := by unfold emit; rw [Nat.or_comm d c]
+      have e : emit N d c t = emit N c d t := by unfold emit; rw [Nat.or_comm d c]
       rw [e]
       exact emit_ok b h p q z t
     · exact Or.inr ⟨c,m₀,d,n,i,p,q,z,rfl⟩
 
-theorem all_moves {L x} (g : Good L) (a : Legal L x) : x ∈ allMoves L := by
+theorem all_moves {L x} (g : Good N L) (a : Legal N L x) : x ∈ allMoves N L := by
   induction L with
   | nil => simp [Legal] at a
   | cons r L ih =>
-    rcases cases_legal g a (allMoves L) with m | m
+    rcases cases_legal g a (allMoves N L) with m | m
     · exact m
     · exact old _ (ih (fun c m => g c (List.mem_cons_of_mem _ m)) m)
 
-private theorem legal_info {L x} (a : Legal L x) (h : ∀ c ∈ L, c < 1024) :
-    x < 1024 ∧ Clean (decode 5 x) ∧
-    Derive (L.map (decode 5)) ((x :: L).map (decode 5)) 1 0 := by
+private theorem legal_info {L x} (a : Legal N L x) (h : ∀ c ∈ L, c < 2^(2*N)) :
+    x < 2^(2*N) ∧ Clean (decode N x) ∧
+    Derive (L.map (decode N)) ((x :: L).map (decode N)) 1 0 := by
   obtain ⟨c,m,d,n,i,p,q,z,rfl⟩ := a
   have hi := p.1
-  have lt : combine c d i < 2^10 := Nat.or_lt_two_pow
+  have lt : combine c d i < 2^(2*N) := Nat.or_lt_two_pow
     (Nat.xor_lt_two_pow (h c m) (Nat.pow_lt_pow_right (by decide) (by omega)))
     (Nat.xor_lt_two_pow (h d n) (Nat.pow_lt_pow_right (by decide) (by omega)))
   rw [List.map_cons,combine_eq p q]
@@ -163,10 +176,10 @@ private theorem legal_info {L x} (a : Legal L x) (h : ∀ c ∈ L, c < 1024) :
 
 def Cheap (F : CNF) (k : Nat) := ∃ G r, Derive F G r 0 ∧ empty ∈ G ∧ r < k
 
-def Active (L : List Nat) (k x : Nat) :=
-  Legal L x ∧ x ∉ L ∧ Cheap ((x :: L).map (decode 5)) k
+def Active (N : Nat) (L : List Nat) (k x : Nat) :=
+  Legal N L x ∧ x ∉ L ∧ Cheap ((x :: L).map (decode N)) k
 
-def Ready (L moves : List Nat) (k : Nat) := ∀ x, Active L k x → x ∈ moves
+def Ready (N : Nat) (L moves : List Nat) (k : Nat) := ∀ x, Active N L k x → x ∈ moves
 
 private theorem cannot {L k} (h : Strong L k) : ¬ Cheap L k := by
   rintro ⟨G,r,t,s,u⟩
@@ -174,21 +187,21 @@ private theorem cannot {L k} (h : Strong L k) : ¬ Cheap L k := by
   subst k
   exact Nat.not_lt_of_le (tight_lower pk q p t s) u
 
-private theorem first {L k j} (h : Strong (L.map (decode 5)) j) (hj : 0 < j)
-    (a : Cheap (L.map (decode 5)) (k+1)) : ∃ x, Active L k x := by
+private theorem first {L k j} (h : ¬ Cheap (L.map (decode N)) j) (hj : 0 < j)
+    (a : Cheap (L.map (decode N)) (k+1)) : ∃ x, Active N L k x := by
   obtain ⟨G,r,t,s,u⟩ := a
   induction r using Nat.strongRecOn generalizing G with
   | ind r ih =>
     have pos : 0 < r := by
       apply Nat.lt_of_not_ge
       intro e
-      exact cannot h ⟨G,r,t,s,by omega⟩
+      exact h ⟨G,r,t,s,by omega⟩
     obtain ⟨C,hc,D,hd,i,p,q,f⟩ := t.first pos
     by_cases ok : Clean (resolve C D i)
     · obtain ⟨c,m,rfl⟩ := List.mem_map.mp hc
       obtain ⟨d,n,rfl⟩ := List.mem_map.mp hd
       by_cases dup : combine c d i ∈ L
-      · have sub : resolve (decode 5 c) (decode 5 d) i :: L.map (decode 5) ⊆ L.map (decode 5) := by
+      · have sub : resolve (decode N c) (decode N d) i :: L.map (decode N) ⊆ L.map (decode N) := by
           rw [← combine_eq p q]
           exact List.cons_subset.mpr ⟨List.mem_map_of_mem dup,List.Subset.refl _⟩
         obtain ⟨H,d,w⟩ := f.weaken sub
@@ -200,37 +213,37 @@ private theorem first {L k j} (h : Strong (L.map (decode 5)) j) (hj : 0 < j)
       exact ih w (by omega) H d (e ▸ m) (by omega)
 
 private theorem next_ready {L x moves k}
-    (der : Derive (L.map (decode 5)) ((x :: L).map (decode 5)) 1 0)
-    (g : Good (x :: L)) (ready : Ready L (x :: moves) (k+1)) :
-    Ready (x :: L) (newMoves x L moves) k := by
+    (der : Derive (L.map (decode N)) ((x :: L).map (decode N)) 1 0)
+    (g : Good N (x :: L)) (ready : Ready N L (x :: moves) (k+1)) :
+    Ready N (x :: L) (newMoves N x L moves) k := by
   intro y a
   rcases cases_legal g a.1 moves with m | m
   · exact m
   obtain ⟨legal,fresh,H,r,t,p,u⟩ := a
   simp at fresh
-  have cheap : Cheap ((y :: L).map (decode 5)) (k+1) := by
-    obtain ⟨G,d,s⟩ := der.weaken (H := (y :: L).map (decode 5)) (by simp)
-    have sub : (y :: x :: L).map (decode 5) ⊆ G :=
+  have cheap : Cheap ((y :: L).map (decode N)) (k+1) := by
+    obtain ⟨G,d,s⟩ := der.weaken (H := (y :: L).map (decode N)) (by simp)
+    have sub : (y :: x :: L).map (decode N) ⊆ G :=
       List.cons_subset.mpr ⟨d.subset List.mem_cons_self,s⟩
     obtain ⟨J,f,v⟩ := t.weaken sub
     exact ⟨J,1+r,d.trans f,v p,by omega⟩
   exact old _ ((List.mem_cons.mp (ready y ⟨m,fresh.2,cheap⟩)).resolve_left fresh.1)
 
-private theorem step {db size L mask c} (inv : Matches 5 db size L mask) (b : c < 1024) :
-    Matches 5 db size (c :: L) (mask &&& lookup db size c) := by
+private theorem step {db size L mask c} (inv : Matches N db size L mask) (b : c < 2^(2*N)) :
+    Matches N db size (c :: L) (mask &&& lookup db size c) := by
   intro x m
   rcases List.mem_cons.mp m with rfl | m
   · exact ⟨b,fun _ e => by rw [Nat.testBit_and,Bool.and_eq_true] at e; exact e.2⟩
   · exact ⟨(inv x m).1,fun j e => (inv x m).2 j (by
       rw [Nat.testBit_and,Bool.and_eq_true] at e; exact e.1)⟩
 
-private theorem reserve {db W L moves} (tab : Trusted 5 db W 8)
-    (b : ∀ c ∈ L, c < 1024) (ready : Ready L moves 8)
-    (ok : fallback db W.length L moves) : ¬ Cheap (L.map (decode 5)) 9 := by
+private theorem reserve {k db W L moves} (pos : 0 < k) (tab : Trusted N db W k)
+    (b : ∀ c ∈ L, c < 2^(2*N)) (ready : Ready N L moves k)
+    (ok : fallback db W.length L moves) : ¬ Cheap (L.map (decode N)) (k+1) := by
   let f := fun c m => m &&& lookup db W.length c
   let mask := L.foldr f (2^W.length-1)
-  have aux (M : List Nat) (a : ∀ c ∈ M, c < 1024) :
-      M.foldr f (2^W.length-1) < 2^W.length ∧ Matches 5 db W.length M (M.foldr f (2^W.length-1)) := by
+  have aux (M : List Nat) (a : ∀ c ∈ M, c < 2^(2*N)) :
+      M.foldr f (2^W.length-1) < 2^W.length ∧ Matches N db W.length M (M.foldr f (2^W.length-1)) := by
     induction M with
     | nil =>
       have := Nat.two_pow_pos W.length
@@ -242,46 +255,130 @@ private theorem reserve {db W L moves} (tab : Trusted 5 db W 8)
   have h := Bool.and_eq_true_iff.mp ok
   have pk := tab.strong inv.1 inv.2 (bne_iff_ne.mp h.1)
   intro cheap
-  obtain ⟨x,a⟩ := first (k := 8) pk (by decide) cheap
+  obtain ⟨x,a⟩ := first (k := k) (cannot pk) pos cheap
   have nz : mask &&& lookup db W.length x ≠ 0 :=
     bne_iff_ne.mp (List.all_eq_true.mp h.2 x (ready x a))
   exact cannot (tab.strong (Nat.lt_of_le_of_lt Nat.and_le_left inv.1)
     (step inv.2 (legal_info a.1 b).1) nz) a.2.2
 
-theorem sound {db W db' W' L moves mask d} (tab : Trusted 5 db W 9) (tab' : Trusted 5 db' W' 8)
-    (good : Good L) (ready : Ready L moves (8+d))
-    (bound : mask < 2^W.length) (inv : Matches 5 db W.length L mask)
-    (h : test db W.length db' W'.length L moves mask d) :
-    ¬ Cheap (L.map (decode 5)) (9+d) := by
+theorem sound {k db W db' W' L moves mask d} (pos : 0 < k) (tab : Trusted N db W (k+1)) (tab' : Trusted N db' W' k)
+    (good : Good N L) (ready : Ready N L moves (k+d))
+    (bound : mask < 2^W.length) (inv : Matches N db W.length L mask)
+    (h : test N db W.length db' W'.length L moves mask d) :
+    ¬ Cheap (L.map (decode N)) (k+1+d) := by
   induction d generalizing L moves mask with
   | zero =>
     rw [test,Bool.or_eq_true] at h
     rcases h with nz | f
     · exact cannot (tab.strong bound inv (bne_iff_ne.mp nz))
-    · exact reserve tab' (fun c m => (inv c m).1) ready f
+    · exact reserve pos tab' (fun c m => (inv c m).1) ready f
   | succ d ih =>
     rw [test,Bool.and_eq_true] at h
     obtain ⟨nz,v⟩ := h
     intro cheap
-    have pk := tab.strong bound inv (bne_iff_ne.mp nz)
-    obtain ⟨x,a⟩ := first (k := 9+d) pk (by decide) cheap
-    rw [show 8+(d+1) = 9+d by omega] at ready
+    have no : ¬ Cheap (L.map (decode N)) 1 := by
+      rintro ⟨G,r,t,s,u⟩
+      rcases Bool.or_eq_true_iff.mp nz with a | all
+      · exact cannot (tab.strong bound inv (bne_iff_ne.mp a)) ⟨G,r,t,s,by omega⟩
+      have z : r = 0 := by omega
+      subst r
+      cases t
+      obtain ⟨c,m,e⟩ := List.mem_map.mp s
+      obtain ⟨i,p,b⟩ := bit_exists (bne_iff_ne.mp (List.all_eq_true.mp all c m)) (inv c m).1
+      have hi := List.mem_range.mp p
+      let l : Lit := (i/2,decide (i ≠ 2*(i/2)))
+      have eq : index l = i := by
+        by_cases f : i = 2*(i/2)
+        · have z : ¬ i ≠ 2*(i/2) := fun n => n f
+          simp only [l,index,decide_eq_false z,Bool.toNat_false,Nat.add_zero]; omega
+        · simp only [l,index,decide_eq_true f,Bool.toNat_true]; omega
+      have h : decode N c l := ⟨by change i/2 < N; omega,by rw [eq]; exact b⟩
+      exact show empty l from e ▸ h
+    obtain ⟨x,a⟩ := first (k := k+1+d) no (by decide) cheap
+    rw [show k+(d+1) = k+1+d by omega] at ready
     induction moves with
     | nil => exact List.not_mem_nil (ready x a)
     | cons y moves rec =>
       rw [visit,Bool.and_eq_true] at v
-      by_cases act : Active L (9+d) y
+      by_cases act : Active N L (k+1+d) y
       · obtain ⟨lt,clean,der⟩ := legal_info act.1 (fun c m => (inv c m).1)
-        have g : Good (y :: L) := by
+        have g : Good N (y :: L) := by
           intro c m
           rcases List.mem_cons.mp m with rfl | m
           · exact clean
           · exact good c m
-        rw [show 9+d = 8+d+1 by omega] at ready
+        rw [show k+1+d = k+d+1 by omega] at ready
         exact ih g (next_ready der g ready) (Nat.lt_of_le_of_lt Nat.and_le_left bound)
           (step inv lt) v.1 act.2.2
       · refine rec ?_ v.2
         intro z u
         exact (List.mem_cons.mp (ready z u)).resolve_left (by rintro rfl; contradiction)
+
+def Input (N : Nat) (L : List Nat) : Prop :=
+  (∀ c ∈ L, ∀ i ∈ List.range N, c.testBit (2*i+1) → c.testBit (2*i) = false) ∧
+  (∀ i ∈ List.range N, ∃ c ∈ L, c.testBit (2*i+1)) ∧
+  (∀ w ∈ Near.cube N, ∃ c ∈ L, ∀ i ∈ List.range N, c.testBit (index (i,w i)) = false)
+
+instance (N L) : Decidable (Input N L) := by unfold Input; infer_instance
+
+private theorem covers {L} (ok : Input N L) : Unsat (L.map (decode N)) := by
+  intro v m
+  have ex (n : Nat) : ∃ w ∈ Near.cube n, ∀ i < n, w i = v i := by
+    induction n with
+    | zero => exact ⟨_,List.mem_cons_self,by simp⟩
+    | succ n ih =>
+      obtain ⟨w,p,q⟩ := ih
+      refine ⟨setVar w n (v n),?_,?_⟩
+      · rw [Near.cube]
+        cases v n
+        · exact List.mem_append_left _ (List.mem_map_of_mem p)
+        · exact List.mem_append_right _ (List.mem_map_of_mem p)
+      · intro i hi
+        by_cases e : i = n
+        · simp [e,setVar]
+        simp [setVar,e,q i (by omega)]
+  obtain ⟨w,p,q⟩ := ex N
+  obtain ⟨c,a,b⟩ := ok.2.2 w p
+  obtain ⟨⟨i,z⟩,⟨hi,t⟩,e⟩ := m (decode N c) (List.mem_map_of_mem a)
+  change v i = z at e
+  have f := b i (List.mem_range.mpr hi)
+  rw [q i hi,e] at f
+  exact Bool.noConfusion (t.symm.trans f)
+
+theorem unused (N k) : Trusted N 0 [] k := by simp [Trusted]
+
+/-- Independently check the input dimensions, minimality, ordinary
+resolution prefixes and cost of any essential extension. -/
+theorem certify {k db W db' W' L d}
+    (tab : Trusted N db W (k+1)) (tab' : Trusted N db' W' k)
+    (test : Prefix.test N db W.length db' W'.length L (allMoves N L) (2^W.length-1) d)
+    (start : ∀ c ∈ L, c < 2^(2*N) ∧ lookup db W.length c = 2^W.length-1)
+    (ok : Input N L) (len : L.length = k+1) (pos : 0 < k) (nonempty : W.length ≠ 0)
+    (gate : d ≤ 3 ∨ d ≤ 4 ∧ GateWeight (L.map (decode N)) (k+1)) :
+    k+1+d ≤ B N L.length := by
+  have bound : 2^W.length-1 < 2^W.length := by have := Nat.two_pow_pos W.length; omega
+  have inv : Matches N db W.length L (2^W.length-1) := by
+    intro c m
+    exact ⟨(start c m).1,by rw [(start c m).2]; simp⟩
+  have nz : 2^W.length-1 ≠ 0 := by
+    have := Nat.pow_lt_pow_right (by decide : 1 < 2) (show 0 < W.length by omega)
+    rw [Nat.pow_zero] at this; omega
+  have pk := tab.strong bound inv nz
+  have e := eligible pk len (covers ok) ok.2.1
+  have good : Good N L := by
+    rintro c m ⟨i,p,q⟩
+    exact Bool.noConfusion (q.2.symm.trans (ok.1 c m i (List.mem_range.mpr p.1) p.2))
+  have no := sound pos tab tab' good (fun _ a => all_moves good a.1) bound inv test
+  obtain ⟨P,_,h,w,_⟩ := pk
+  have r := (B_spec _ _).1 _ e
+  apply Nat.le_of_not_gt
+  intro lt
+  rcases gate with three | ⟨four,g⟩
+  · rcases ordinary_or_overhead r h with ⟨G,t,u,a,l⟩ | cost
+    · exact no ⟨_,_,u,a,by omega⟩
+    · omega
+  · rcases ordinary_or_four r h (w.symm ▸ g) with ⟨G,t,u,a,l⟩ | cost
+    · exact no ⟨_,_,u,a,by omega⟩
+    · omega
 
 end Beavers.Certificate.Prefix

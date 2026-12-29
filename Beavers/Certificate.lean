@@ -22,37 +22,6 @@ theorem Derive.first {F G r} (d : Derive F G r 0) (pos : 0 < r) :
 def Strong (F : CNF) (k : Nat) :=
   ∃ W w, Packing F W ∧ W.length = k ∧ Weight F w ∧ k < w empty
 
-def Survives (F : CNF) (k : Nat) : Nat → Prop
-  | 0 => Strong F k
-  | d+1 => Strong F k ∧ ∀ C ∈ F, ∀ D ∈ F, ∀ i, C (i,true) → D (i,false) →
-      Survives (resolve C D i :: F) k d
-
-theorem Survives.strong {F k d} (s : Survives F k d) : Strong F k := by
-  cases d
-  · exact s
-  · exact s.1
-
-theorem Survives.ordinary {F k d G r} (s : Survives F k d) (hk : 2 ≤ k)
-    (t : Derive F G r 0) (a : empty ∈ G) : k+d ≤ r := by
-  induction d generalizing F r with
-  | zero =>
-    obtain ⟨W,w,p,e,h,l⟩ := s.strong
-    rw [← e] at l ⊢
-    exact tight_lower p h l t a
-  | succ d ih =>
-    obtain ⟨W,_,p,e,_⟩ := s.strong
-    have := p.lower t a
-    obtain ⟨C,c,D,b,i,g,q,f⟩ := t.first (by omega)
-    have := ih (s.2 C c D b i g q) f
-    omega
-
-theorem Survives.lower {F k d j} (s : Survives F k d) (hk : 2 ≤ k) (hd : d ≤ 3)
-    (p : Refutes F j) : k+d ≤ j := by
-  obtain ⟨W,_,a,w,_⟩ := s.strong
-  rcases ordinary_or_overhead p a with ⟨G,r,t,b,l⟩ | h
-  · exact Nat.le_trans (s.ordinary hk t b) l
-  · omega
-
 namespace Certificate
 /-! Clauses and assignments on N variables are encoded by 2N bits.
 Bit 2i represents the negative literal, bit 2i+1 the positive literal. -/
@@ -181,94 +150,24 @@ theorem Trusted.strong {N db W k L mask} (tab : Trusted N db W k)
     exact all _ each
   exact pk
 
-/-- The mask records indices of packings still valid after all lines
-so far. At every legal next resolution intersect with the new mask. -/
-def verify (db size : Nat) (L : List Nat) (mask : Nat) (d : Nat) : Bool :=
-  (mask != 0) &&
-  match d with
-  | 0 => true
-  | t+1 => [0,1,2,3].all fun i => L.all fun c =>
-      !c.testBit (2*i+1) || L.all fun b =>
-      !b.testBit (2*i) ||
-        let r := combine c b i
-        verify db size (r :: L) (mask &&& lookup db size r) t
-
-theorem verify_sound {db W k L mask d} (tab : Trusted 4 db W k)
-    (bound : mask < 2^W.length)
-    (inv : ∀ c ∈ L, c < 256 ∧ ∀ j, mask.testBit j → (lookup db W.length c).testBit j)
-    (h : verify db W.length L mask d) : Survives (L.map (decode 4)) k d := by
-  induction d generalizing L mask
-  all_goals
-    rw [verify,Bool.and_eq_true] at h
-    have pk := tab.strong bound inv (bne_iff_ne.mp h.1)
-    first | exact pk | skip
-  rename_i t' ih
-  refine ⟨pk,?_⟩
-  intro C c D b i p q
-  obtain ⟨X,x,rfl⟩ := List.mem_map.mp c
-  obtain ⟨Y,y,rfl⟩ := List.mem_map.mp b
-  have hi := p.1
-  have im : i ∈ [0,1,2,3] := by simp; omega
-  have a := List.all_eq_true.mp (List.all_eq_true.mp h.2 i im) X x
-  have cp : X.testBit (2*i+1) = true := p.2
-  have dq : Y.testBit (2*i) = true := q.2
-  simp only [cp,Bool.not_true,Bool.false_or] at a
-  have g := List.all_eq_true.mp a Y y
-  simp only [dq,Bool.not_true,Bool.false_or] at g
-  have lt : combine X Y i < 2^8 := Nat.or_lt_two_pow
-    (Nat.xor_lt_two_pow (inv X x).1 (Nat.pow_lt_pow_right (by decide) (by omega)))
-    (Nat.xor_lt_two_pow (inv Y y).1 (Nat.pow_lt_pow_right (by decide) (by omega)))
-  have aux := ih (L := combine X Y i :: L) (mask := mask &&& lookup db W.length (combine X Y i))
-    (Nat.lt_of_le_of_lt Nat.and_le_left bound) (by
-      intro c m
-      rcases List.mem_cons.mp m with rfl | m
-      · exact ⟨lt,fun _ e => by rw [Nat.testBit_and,Bool.and_eq_true] at e; exact e.2⟩
-      · refine ⟨(inv c m).1,fun j e => (inv c m).2 j ?_⟩
-        rw [Nat.testBit_and,Bool.and_eq_true] at e
-        exact e.1) g
-  simpa only [List.map_cons,combine_eq p q] using aux
-
 def join512 (lo hi : Nat) := lo ||| (hi <<< 512)
-
-def Covers (inputs : List Nat) : Prop :=
-  ∀ a b c d : Bool, ∃ x ∈ inputs, ∀ i ∈ List.range 4,
-    x.testBit (index (i,[a,b,c,d][i]?.getD false)) = false
-
-instance (inputs) : Decidable (Covers inputs) := by unfold Covers; infer_instance
 
 theorem bounded (inputs : List Nat) (N) : Bounded (inputs.map (decode N)) N := by
   rintro i ⟨C,c,b,p⟩
   obtain ⟨D,_,rfl⟩ := List.mem_map.mp c
   exact p.1
 
-theorem unsat {inputs} (t : Covers inputs) : Unsat (inputs.map (decode 4)) := by
-  intro v m
-  obtain ⟨x,p,h⟩ := t (v 0) (v 1) (v 2) (v 3)
-  obtain ⟨⟨i,z⟩,⟨hi,q⟩,e⟩ := m (decode 4 x) (List.mem_map_of_mem p)
-  change i < 4 at hi
-  change v i = z at e
-  subst z
-  have eq : [v 0,v 1,v 2,v 3][i]?.getD false = v i := by
-    match i with
-    | 0 | 1 | 2 | 3 => rfl
-    | _+4 => omega
-  have f := h i (List.mem_range.mpr hi)
-  rw [eq] at f
-  exact Bool.noConfusion (q.symm.trans f)
-
-/-- Check the witnesses and the resolution prefixes independently. -/
-theorem certify {db samples k d inputs}
-    (good : Trusted 4 db samples k)
-    (test : verify db samples.length inputs (2^samples.length-1) d)
-    (start : ∀ x ∈ inputs, x < 256 ∧ lookup db samples.length x = 2^samples.length-1)
-    (cover : Covers inputs) (hk : 2 ≤ k) (hd : d ≤ 3) : k+d ≤ B 4 inputs.length := by
-  have pos := Nat.two_pow_pos samples.length
-  have seq : Survives (inputs.map (decode 4)) k d := by
-    apply verify_sound (mask := 2^samples.length-1) good (by omega) _ test
-    intro c m
-    obtain ⟨le,eq⟩ := start c m
-    exact ⟨le,by rw [eq]; simp⟩
-  exact seq.lower hk hd ((B_spec 4 inputs.length).1 _ ⟨bounded inputs _,by simp,unsat cover⟩)
+/-- A packing as large as the input gives a private assignment for
+each clause. Check the variable count independently. -/
+theorem eligible {N k} {inputs : List Nat} (pk : Strong (inputs.map (decode N)) k)
+    (len : inputs.length = k) (u : Unsat (inputs.map (decode N)))
+    (active : ∀ i ∈ List.range N, ∃ c ∈ inputs, c.testBit (2*i+1)) :
+    Eligible N inputs.length (inputs.map (decode N)) := by
+  obtain ⟨W,_,w,e,_⟩ := pk
+  apply Eligible.of_packing (bounded inputs _) _ (List.length_map _) u w (e.trans len.symm)
+  intro i hi
+  obtain ⟨c,m,p⟩ := active i (List.mem_range.mpr hi)
+  exact ⟨_,List.mem_map_of_mem m,true,hi,p⟩
 
 end Certificate
 end Beavers

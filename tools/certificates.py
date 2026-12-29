@@ -4,6 +4,7 @@ Run with Python 3.10+ from the repository root. Lean independently checks
 the supplied witnesses, including every possible resolution prefix.
 """
 
+from functools import cache
 from itertools import combinations, product
 from pathlib import Path
 
@@ -36,7 +37,8 @@ class Cube:
             c == '*' or c == b for c, b in zip(pattern, f"{v:0{self.n}b}", strict=True)
         ))
 
-    def resolvents(self, x, y):
+    @cache
+    def resolvent(self, x, y):
         """Ignore tautological resolvents, which have no falsifying assignments."""
         for i, half in enumerate(self.halves):
             a, b = (x, y) if x & half else (y, x)
@@ -44,7 +46,8 @@ class Cube:
                 distance = 1 << i
                 common = a & (b << distance)
                 if common:
-                    yield common | (common >> distance)
+                    return common | (common >> distance)
+        return 0
 
     def weights(self, faces):
         """Count the fewest decision tree leaves needed on each face."""
@@ -69,48 +72,6 @@ class Cube:
         return choices, valid
 
 
-def groups(cube, inputs, depth):
-    """Greedily group prefixes that admit a common packing and weight table."""
-    prefixes = {frozenset()}
-    for _ in range(depth):
-        prefixes |= {
-            p | {r} for p in prefixes
-            for x, y in combinations(inputs + sorted(p), 2)
-            for r in cube.resolvents(x, y)
-        }
-
-    def maximal(p):
-        return frozenset(x for x in p if not any(
-            x != y and x & ~y == 0 for y in p | set(inputs)
-        ))
-
-    packings, valid = cube.packings(inputs)
-
-    def feasible(p):
-        bits = (1 << len(packings)) - 1
-        for x in p:
-            bits &= valid[x]
-        return bits
-
-    todo = sorted({maximal(p) for p in prefixes},
-                  key=lambda p: (-sum(x.bit_count() for x in p), sorted(p)))
-    while todo:
-        g, rest = todo[0], []
-        for p in todo[1:]:
-            if p <= g:
-                continue
-            if feasible(g | p) and cube.weights(inputs + sorted(g | p))[cube.full] > len(inputs):
-                g |= p
-            else:
-                rest.append(p)
-        bits = feasible(g)
-        table = cube.weights(inputs + sorted(g))
-        assert bits and table[cube.full] > len(inputs)
-        chosen = packings[(bits & -bits).bit_length() - 1]
-        yield [cube.assignment(v) for v in cube.vertices if (chosen >> v) & 1], table
-        todo = rest
-
-
 def chunks(db):
     """Keep Lean number literals below the parser's digit limit."""
     if db < 2**512:
@@ -118,55 +79,160 @@ def chunks(db):
     return f"join512 {hex(db % 2**512)} (\n    {chunks(db >> 512)})"
 
 
-def generate(name, patterns, depth):
-    cube = Cube(4)
-    inputs = [cube.mask(s) for s in patterns.split()]
-    codes = [cube.excluded.index(x) for x in inputs]
-    samples = list(groups(cube, inputs, depth))
-    db = 0
-    pairs = []
-    for j, (packing, table) in enumerate(samples):
+class Search:
+    """Find families of prefixes admitting the same packing and weights."""
+
+    def __init__(self, patterns):
+        words = patterns.split()
+        self.cube = Cube(len(words[0]))
+        self.inputs = [self.cube.mask(s) for s in words]
+        choices, self.valid = self.cube.packings(self.inputs)
+        self.all_choices = (1 << len(choices)) - 1
+
+    def successors(self, p):
+        # Subsumption is only a heuristic in the generator. The formal
+        # prefix checker does not require the generator to be exhaustive.
+        for x, y in combinations(self.inputs + sorted(p), 2):
+            r = self.cube.resolvent(x, y)
+            if r and all(r & ~z for z in self.inputs) and all(r & ~z for z in p):
+                yield frozenset([r] + [z for z in p if z & ~r])
+
+    def packing(self, faces, k, vertices):
+        """Select k vertices, with no two lying in a common face."""
+        if k == 0:
+            return []
+        while vertices.bit_count() >= k:
+            v = vertices & -vertices
+            rest = vertices ^ v
+            for f in faces:
+                if f & v:
+                    rest &= ~f
+            tail = self.packing(faces, k-1, rest)
+            if tail is not None:
+                return [self.cube.assignment(v.bit_length()-1)] + tail
+            vertices ^= v
+        return None
+
+    def cluster(self, prefixes, k):
+        # For k = m a bit-vector test suffices to find a packing. At k = m-1
+        # only a few prefixes remain, so use the general backtracking search.
+        cube = self.cube
+        todo = sorted(prefixes, key=lambda p: (-sum(x.bit_count() for x in p), sorted(p)))
+        subs = {x: {y for y in cube.faces if y & ~x == 0} for x in cube.faces}
+        while todo:
+            faces = set(self.inputs)
+            covered = set().union(*(subs[x] for x in self.inputs))
+            bits, rest = self.all_choices, []
+            for p in todo:
+                if p <= covered:
+                    continue
+                extra = p - covered
+                test = bits
+                if k == len(self.inputs):
+                    for x in extra:
+                        test &= self.valid[x]
+                else:
+                    test = self.packing(faces | extra, k, cube.full)
+                if not test or cube.weights(faces | extra)[cube.full] <= k:
+                    rest.append(p)
+                    continue
+                faces |= extra
+                for x in extra:
+                    covered |= subs[x]
+                bits = test
+            assert len(rest) < len(todo)
+            yield self.packing(faces, k, cube.full), cube.weights(faces)
+            todo = rest
+
+    def groups(self, depth):
+        prefixes = {frozenset()}
+        for _ in range(depth):
+            prefixes.update({q for p in prefixes for q in self.successors(p)})
+
+        def feasible(p):
+            bits = self.all_choices
+            for f in p:
+                bits &= self.valid[f]
+            return bits
+
+        m = len(self.inputs)
+        extra = {p for p in prefixes if not feasible(p)}
+        main = list(self.cluster(prefixes - extra, m))
+        extra.update({q for p in extra for q in self.successors(p)})
+        return main, list(self.cluster(extra, m-1))
+
+
+def render(cube, k, samples):
+    if not samples:
+        return f"""def samples{k} : List (List Nat × Nat) := []
+def db{k} : Nat := 0
+theorem good{k} : Trusted {cube.n} db{k} samples{k} {k} := Prefix.unused _ _
+"""
+    pairs, db = [], 0
+    for j, (points, table) in enumerate(samples):
+        assert len(points) == k and table[cube.full] > k
         rank = 0
         for c, face in enumerate(cube.excluded):
             assert table[face] < 16
             rank |= table[face] << (4*c)
-            if table[face] <= 1:
+            if table[face] == 1:
                 db |= 1 << (c * len(samples) + j)
-        pairs.append(f"({packing},\n    {hex(rank)})")
+        pairs.append(f"({points},\n    {chunks(rank)})")
     data = ",\n   ".join(pairs)
-    k = len(inputs)
-    path = Path("Beavers", name + ".lean")
-    path.write_text(f"""import Beavers.Certificate
+    proof = "checkWitnesses_ok (by decide +kernel)" if cube.n == 5 else "by decide +kernel"
+    return f"""def samples{k} : List (List Nat × Nat) :=
+  [{data}]
+
+def db{k} : Nat :=
+  {chunks(db)}
+
+set_option maxHeartbeats 80000000 in
+set_option maxRecDepth 16000 in
+theorem good{k} : Trusted {cube.n} db{k} samples{k} {k} := {proof}
+"""
+
+
+def generate(name, patterns, depth):
+    search = Search(patterns)
+    cube = search.cube
+    n, m = cube.n, len(search.inputs)
+    codes = [cube.excluded.index(x) for x in search.inputs]
+    main, extra = search.groups(depth)
+    print(f"{name} uses {len(main)} main and {len(extra)} additional witnesses", flush=True)
+    header = f"""import Beavers.Prefix
+import Beavers.Check
 
 /- Generated by tools/certificates.py. The kernel checks the data below.
-   Falsifying assignments in order x₃ x₂ x₁ x₀, with * denoting a free bit.
+   Falsifying assignments in descending variable order with * for free bits.
    {patterns} -/
 namespace Beavers.Certificate.{name}
 
-def inputs : List Nat := {codes}
+"""
+    end = f"\nend Beavers.Certificate.{name}\n"
+    if name == "Nine":
+        # The paired assignments used for the extra ER step are in NineInput.
+        for k, groups in [(m, main), (m-1, extra)]:
+            Path("Beavers", f"Nine{k}.lean").write_text(header + render(cube, k, groups) + end)
+        return
+    body = f"def inputs : List Nat := {codes}\n\n"
+    body += render(cube, m, main) + "\n" + render(cube, m-1, extra)
+    body += f"""
+set_option maxHeartbeats 80000000 in
+set_option maxRecDepth 16000 in
+private theorem searched : Prefix.test {n} db{m} samples{m}.length db{m-1} samples{m-1}.length
+    inputs (Prefix.allMoves {n} inputs) (2^samples{m}.length - 1) {depth} := by decide +kernel
 
-def samples : List (List Nat × Nat) :=
-  [{data}]
-
-def db : Nat :=
-  {chunks(db)}
-
-set_option maxHeartbeats 60000000 in
-theorem good : Trusted 4 db samples {k} := by decide +kernel
-
-set_option maxHeartbeats 40000000 in
-set_option maxRecDepth 8192 in
-theorem test : verify db samples.length inputs (2^samples.length-1) {depth} = true := by
-  decide +kernel
-
-theorem lower : {k + depth} ≤ B 4 {k} :=
-  certify good test (by decide +kernel) (by decide +kernel) (by decide) (by decide)
-
-end Beavers.Certificate.{name}
-""")
-    print(f"{path} uses {len(samples)} witnesses")
+theorem lower : {m+depth} ≤ B {n} {m} :=
+  Prefix.certify good{m} good{m-1} searched (by decide +kernel) (by decide +kernel)
+    rfl (by decide) (by decide) (Or.inl (by decide))
+"""
+    Path("Beavers", f"{name}.lean").write_text(header + body + end)
 
 
 if __name__ == "__main__":
     generate("Seven", "0000 00*1 010* *010 1*00 1**1 *11*", 1)
     generate("Eight", "*000 0*01 001* 01*0 *111 10*1 1*10 110*", 3)
+    generate("FourNine", "000* 0010 *011 *100 01*1 0110 10*0 1*01 111*", 2)
+    generate("FourTen", "000* 0010 *011 0100 01*1 *110 10*0 1001 110* 1111", 1)
+    generate("FiveEight", "00*** 01000 **001 *1*10 ***11 *110* 1*0*0 101**", 2)
+    generate("Nine", "01*** 00*00 **001 *001* *01*1 **110 1*0*0 11*11 1*10*", 4)
