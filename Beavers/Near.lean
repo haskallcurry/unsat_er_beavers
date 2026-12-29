@@ -47,7 +47,7 @@ def ShortAt (F : CNF) (n i : Nat) (a : Bool) :=
   ∃ C ∈ F, ∃ j < n, j ≠ i ∧ Missing C j ∧ ∃ v, ¬ Sat v C ∧ v i = a
 
 theorem two {F n i} (b : Bounded F n) (u : Unsat F) (hi : i < n)
-    (s : ∀ a, ShortAt F n i a) : Refutes F (2^n-3) := by
+    (s : ∀ a, ShortAt F n i a) : Prove F empty (2^n-3) := by
   let L := (List.range n).erase i
   have branch (a : Bool) : Prove F (add (i,a) empty) (2^L.length-2) := by
     obtain ⟨C,c,j,hj,ne,m,v,bad,e⟩ := s (!a)
@@ -62,7 +62,7 @@ theorem two {F n i} (b : Bounded F n) (u : Unsat F) (hi : i < n)
   have pos : 2 ≤ 2^L.length :=
     Nat.pow_le_pow_right (by decide : 0 < 2) (List.length_pos_of_mem z)
   have e : 2^n = 2^L.length * 2 := by simpa [L] using power (List.mem_range.mpr hi)
-  exact ((branch true).split (branch false)).finish.mono (by omega)
+  exact ((branch true).split (branch false)).mono (by omega)
 
 def cube : Nat → List Assignment
   | 0 => [fun _ => false]
@@ -107,14 +107,14 @@ theorem missing {C v w i} (p : ¬ Sat v C) (q : ¬ Sat w C) (ne : v i ≠ w i) :
   cases b <;> simp_all
 
 theorem one {F n} (b : Bounded F n) (u : Unsat F) (l : F.length < 2^n) :
-    Refutes F (2^n-2) := by
+    Prove F empty (2^n-2) := by
   apply byContradiction
   intro no
   have pk : Packing F (cube n) := by
     refine List.Pairwise.imp ?_ (cube_apart n)
     rintro v w ⟨i,h,ne⟩ C c
     exact or_iff_not_imp_left.mpr fun p => byContradiction fun q => no (by
-      simpa using (save u (Frame.start b v) c p (missing p q ne) (List.mem_range.mpr h)).finish)
+      simpa using (save u (Frame.start b v) c p (missing p q ne) (List.mem_range.mpr h)))
   have := pk.size (List.Subset.refl _) u
   rw [cube_length] at this
   omega
@@ -122,7 +122,7 @@ theorem one {F n} (b : Bounded F n) (u : Unsat F) (l : F.length < 2^n) :
 /-- Unless some split saves on both sides, every pair of vertices
 excluded by a single clause includes the same central vertex. -/
 theorem two_of_length {F n} (b : Bounded F n) (u : Unsat F) (l : F.length + 1 < 2^n) :
-    Refutes F (2^n-3) := by
+    Prove F empty (2^n-3) := by
   apply byContradiction
   intro no
   let center : Assignment := fun i => decide (i < n ∧ ShortAt F n i true)

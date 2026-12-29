@@ -1,7 +1,6 @@
 import Beavers.Cycle
-import Beavers.Prune
+import Beavers.Profile
 import Beavers.Restriction
-import Beavers.Sparse
 
 namespace Beavers
 
@@ -13,23 +12,36 @@ theorem B_clauses (n m) : B n m ≤ Small.cap m := by
 theorem B_below {n m} (h : m < 2^n) : B n m ≤ 2^n-2 := by
   apply (B_spec n m).2
   rintro F ⟨b,l,u⟩
-  exact Near.one b u (by omega)
+  exact (Near.one b u (by omega)).finish
 
 theorem B_below_two {n m} (h : m+1 < 2^n) : B n m ≤ 2^n-3 := by
   apply (B_spec n m).2
   rintro F ⟨b,l,u⟩
-  exact Near.two_of_length b u (by omega)
+  exact (Near.two_of_length b u (by omega)).finish
 
 theorem B_below_four {n m} (h : m+3 < 2^n) : B n m ≤ 2^n-4 := by
   apply (B_spec n m).2
   rintro F ⟨b,l,u⟩
-  exact Near.three_of_length b u (by omega)
+  exact (Near.three_of_length b u (by omega)).finish
 
 theorem B_minus_four {n} (h : 4 ≤ n) : B n (2^n-4) = 2^n-4 := by
   have p : 16 ≤ 2^n := Nat.pow_le_pow_right (by decide : 0 < 2) h
   have u := B_below_four (n := n) (m := 2^n-4) (by omega)
   have l := B_extend (n := 3) (N := n) (m := 5) (k := 2^n-9) (by decide) (by omega) (by omega)
   rw [show 5+(2^n-9) = 2^n-4 by omega] at l
+  have a := Cycle.lower (n := 3) (m := 5) (t := 2) (by decide) (by decide)
+  omega
+
+theorem B_below_five {n m} (h : m+4 < 2^n) : B n m ≤ 2^n-5 := by
+  apply (B_spec n m).2
+  rintro F ⟨b,l,u⟩
+  exact (Near.four_of_length b u (by omega)).finish
+
+theorem B_minus_five {n} (h : 4 ≤ n) : B n (2^n-5) = 2^n-5 := by
+  have p : 16 ≤ 2^n := Nat.pow_le_pow_right (by decide : 0 < 2) h
+  have u := B_below_five (n := n) (m := 2^n-5) (by omega)
+  have l := B_extend (n := 3) (N := n) (m := 5) (k := 2^n-10) (by decide) (by omega) (by omega)
+  rw [show 5+(2^n-10) = 2^n-5 by omega] at l
   have a := Cycle.lower (n := 3) (m := 5) (t := 2) (by decide) (by decide)
   omega
 
@@ -84,8 +96,7 @@ theorem cycleBound_le (n m t) : cycleBound n m t ≤ B n m := by
 def lower (n m : Nat) : Nat :=
   ((List.range n).map (cycleBound n m)).foldr max (min m (2^n)-1)
 
-def upper (n m : Nat) : Nat :=
-  min (Small.cap m) (if m+3 < 2^n then 2^n-4 else if m+1 < 2^n then 2^n-3 else if m < 2^n then 2^n-2 else 2^n-1)
+def upper := Small.profile
 
 theorem bounds (n m) : lower n m ≤ B n m ∧ B n m ≤ upper n m := by
   constructor
@@ -97,14 +108,10 @@ theorem bounds (n m) : lower n m ≤ B n m ∧ B n m ≤ upper n m := by
     | cons t L ih =>
       simp only [List.map_cons,List.foldr_cons]
       exact Nat.max_le.mpr ⟨cycleBound_le n m t,ih⟩
-  · refine Nat.le_min.mpr ⟨B_clauses n m,?_⟩
-    split
-    · exact B_below_four (by assumption)
-    · split
-      · exact B_below_two (by assumption)
-      · split
-        · exact B_below (by assumption)
-        · exact B_upper n m
+  · apply (B_spec n m).2
+    rintro F ⟨b,l,u⟩
+    exact (Small.profile_ok n m (Small.Problem.start u b) (List.Subset.refl _)
+      List.length_range l).finish
 
 theorem exact_of_bounds {n m a : Nat} (h : lower n m = a ∧ upper n m = a) : B n m = a := by
   have := bounds n m

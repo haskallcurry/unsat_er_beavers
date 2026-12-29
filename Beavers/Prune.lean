@@ -76,7 +76,7 @@ theorem Ready.one {F n A L e} (h : Ready F n A L e) (u : Unsat F) : Saves F A L 
   obtain ⟨⟨_,_,_,C,c,d,miss⟩,r,m⟩ := h
   exact ⟨Nat.pow_le_pow_right (by decide : 0 < 2) (List.length_pos_of_mem m),save u r c d miss m⟩
 
-private theorem opposite {x y : Bool} (ne : x ≠ y) : y = !x := by
+theorem opposite {x y : Bool} (ne : x ≠ y) : y = !x := by
   cases x <;> cases y <;> simp_all
 
 theorem Ready.two {F n A L e f} (h : Ready F n A L e) (g : Ready F n A L f)
@@ -87,7 +87,7 @@ theorem Ready.two {F n A L e f} (h : Ready F n A L e) (g : Ready F n A L f)
   rw [Bool.not_not] at q
   exact Saves.split m p q
 
-private theorem cut3 {F n A L e f g i} (a : Ready F n A L e) (b : Ready F n A L f)
+theorem cut3 {F n A L e f g i} (a : Ready F n A L e) (b : Ready F n A L f)
     (c : Ready F n A L g) (u : Unsat F) (m : i ∈ L) (x : i ≠ e.dir) (y : i ≠ f.dir)
     (z : i ≠ g.dir) (ne : e.x i ≠ f.x i) (eg : Cut L e g) (fg : Cut L f g) :
     Saves F A L 3 := by
@@ -120,8 +120,8 @@ theorem four_edges {F n A L e f g h} (u : Unsat F) (a : Ready F n A L e)
   · exact cut3 a b c u m x y ig ne eg fg
 
 theorem three_of_length {F n} (b : Bounded F n) (u : Unsat F) (l : F.length + 3 < 2^n) :
-    Refutes F (2^n-4) := by
-  suffices h : Saves F empty (List.range n) 3 by simpa using h.2.finish
+    Prove F empty (2^n-4) := by
+  suffices h : Saves F empty (List.range n) 3 by simpa using h.2
   by_cases sq : Square F n
   · exact square_save b u sq
   obtain ⟨L,h,t,k⟩ := matching u sq

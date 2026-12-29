@@ -15,16 +15,16 @@ A single number is exact. A range gives inclusive lower and upper bounds. For ex
 | 4 | 1 | 3 | 3 | 3 | 3 | 3 |
 | 5 | 1 | 3 | 5 | 5 | 5 | 5 |
 | 6 | 1 | 3 | 5 | 7 | 7 | 7 |
-| 7 | 1 | 3 | 6 | 7–11 | 9–11 | 9–11 |
-| 8 | 1 | 3 | 7 | 8–12 | 9–15 | 11–15 |
-| 9 | 1 | 3 | 7 | 9–12 | 10–23 | 11–23 |
-| 10 | 1 | 3 | 7 | 10–12 | 11–28 | 12–31 |
-| 11 | 1 | 3 | 7 | 11–12 | 12–28 | 13–47 |
-| 12 | 1 | 3 | 7 | 12 | 13–28 | 14–60 |
-| 13 | 1 | 3 | 7 | 13 | 14–28 | 15–60 |
-| 14 | 1 | 3 | 7 | 13 | 15–28 | 16–60 |
-| 15 | 1 | 3 | 7 | 14 | 16–28 | 17–60 |
-| 16 | 1 | 3 | 7 | 15 | 17–28 | 18–60 |
+| 7 | 1 | 3 | 6 | 7–10 | 9–11 | 9–11 |
+| 8 | 1 | 3 | 7 | 8–11 | 9–15 | 11–15 |
+| 9 | 1 | 3 | 7 | 9–11 | 10–19 | 11–23 |
+| 10 | 1 | 3 | 7 | 10–11 | 11–21 | 12–31 |
+| 11 | 1 | 3 | 7 | 11 | 12–22 | 13–34 |
+| 12 | 1 | 3 | 7 | 12 | 13–23 | 14–39 |
+| 13 | 1 | 3 | 7 | 13 | 14–23 | 15–41 |
+| 14 | 1 | 3 | 7 | 13 | 15–23 | 16–44 |
+| 15 | 1 | 3 | 7 | 14 | 16–25 | 17–45 |
+| 16 | 1 | 3 | 7 | 15 | 17–25 | 18–47 |
 
 The table comes from `lake exe bounds --table`. [Beavers.bounds](Beavers/Bounds.lean) proves that the two computed endpoints enclose B for all inputs.
 
@@ -82,6 +82,7 @@ The clause bound has initial values $T(0),\ldots,T(4)=0,0,1,2,3$ and recurrence 
 | $m+2\ge2^n$ | $\min(m,2^n)-1$ | `B_near` |
 | $n\ge3$, $m=2^n-3$ | $2^n-3$ | `B_minus_three` |
 | $n\ge4$, $m=2^n-4$ | $2^n-4$ | `B_minus_four` |
+| $n\ge4$, $m=2^n-5$ | $2^n-5$ | `B_minus_five` |
 
 ### Why five clauses can take five steps
 
@@ -92,6 +93,7 @@ On a directed cycle of $d\ge1$ variables, this construction has $d+2$ clauses an
 ### Other proof ideas
 
 * [Core.lean](Beavers/Core.lean) and [Lower.lean](Beavers/Lower.lean) show that a refutation using r resolutions has an unsatisfiable input core of size at most r+1, regardless of introductions. Splitting the assignment cube constructs minimally unsatisfiable inputs of every size from 1 to $2^n$.
-* [Upper.lean](Beavers/Upper.lean) converts a decision tree to a resolution derivation. [Near.lean](Beavers/Near.lean) shows how to save one or two resolutions when the formula has fewer clauses than assignments. [Matching.lean](Beavers/Matching.lean) and [Prune.lean](Beavers/Prune.lean) save a third resolution when there are at least four fewer clauses than assignments.
+* [Upper.lean](Beavers/Upper.lean) converts a decision tree to a resolution derivation. [Near.lean](Beavers/Near.lean) shows how to save one or two resolutions when the formula has fewer clauses than assignments. [Matching.lean](Beavers/Matching.lean) and [Prune.lean](Beavers/Prune.lean) save a third resolution when there are at least four fewer clauses than assignments. [FiveEdges.lean](Beavers/FiveEdges.lean) and [Square.lean](Beavers/Square.lean) save four steps when the deficit is at least five.
 * [Small.lean](Beavers/Small.lean) and [Sparse.lean](Beavers/Sparse.lean) prove the clause bound by unit propagation, branching, and eliminating a variable when one polarity occurs in just one distinct clause.
 * [Restriction.lean](Beavers/Restriction.lean) proves $B(n+1,m+k)\ge B(n,m)+k$ for $m>0$ and $0\le k\le2^n$. A new selector chooses between an extremal formula and a minimally unsatisfiable k-clause formula for positive k. Restricting the selector preserves a proof of the first formula and accounts separately for at least k resolutions needed by the second. Iterating this argument lifts the cycle lower bounds to larger budgets.
+* [Incidence.lean](Beavers/Incidence.lean) and [Profile.lean](Beavers/Profile.lean) combine both budgets. If every clause has at least three variables, some pivot occurs in at least $3m/n$ clauses for an input of size m. Otherwise branching on the literals of a shortest clause closes a path in at most two steps. The kernel checks the proposed upper bounds against both cases, using [Residual.lean](Beavers/Residual.lean) to lift proofs from smaller subproblems.
