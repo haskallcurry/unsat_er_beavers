@@ -17,14 +17,14 @@ Every entry is verified in Lean. A single number is exact. A range gives inclusi
 | 6 |  |  | 5 | 7 | 5 |  |  |  |  |  |
 | 7 |  |  | 6 | 8 | 9 | 6 |  |  |  |  |
 | 8 |  |  | 7 | 11 | 10 | 11 | 7 |  |  |  |
-| 9 |  |  |  | 11 | 13 | 13–18 | 13 | 8 |  |  |
-| 10 |  |  |  | 11 | 13–19 | 14–21 | 14–23 | 15 | 9 |  |
-| 11 |  |  |  | 11 | 14–20 | 15–26 | 15–31 | 15–32 | 17 | 10 |
-| 12 |  |  |  | 12 | 15–23 | 16–32 | 16–37 | 16–43 | 17–45 | 19 |
-| 13 |  |  |  | 13 | 16–23 | 17–33 | 17–47 | 17–55 | 18–57 | 19–58 |
-| 14 |  |  |  | 13 | 17–23 | 18–40 | 18–54 | 18–65 | 19–76 | 20–79 |
-| 15 |  |  |  | 14 | 18–25 | 19–43 | 19–59 | 19–81 | 20–99 | 21–103 |
-| 16 |  |  |  | 15 | 19–25 | 20–47 | 20–67 | 20–95 | 21–114 | 22–134 |
+| 9 |  |  |  | 11 | 13 | 13–17 | 13 | 8 |  |  |
+| 10 |  |  |  | 11 | 13–19 | 14–20 | 14–21 | 15 | 9 |  |
+| 11 |  |  |  | 11 | 14–20 | 15–25 | 15–29 | 15–25 | 17 | 10 |
+| 12 |  |  |  | 12 | 15–23 | 16–32 | 16–35 | 16–37 | 17–31 | 19 |
+| 13 |  |  |  | 13 | 16–23 | 17–33 | 17–43 | 17–51 | 18–45 | 19–37 |
+| 14 |  |  |  | 13 | 17–23 | 18–40 | 18–53 | 18–59 | 19–63 | 20–53 |
+| 15 |  |  |  | 14 | 18–25 | 19–43 | 19–58 | 19–73 | 20–89 | 21–77 |
+| 16 |  |  |  | 15 | 19–25 | 20–47 | 20–66 | 20–89 | 21–103 | 22–109 |
 
 The command `lake exe bounds --table` prints this table. [Beavers.bounds](Beavers/Bounds.lean) proves that the endpoints enclose B, and [feasible_iff](Beavers/Number.lean) proves the blank-cell rule. The certificate checks run in the Lean kernel.
 
@@ -165,4 +165,5 @@ Here all four-step prefixes already admit nine-point certificates. The [same pai
 * [Small.lean](Beavers/Small.lean) and [Sparse.lean](Beavers/Sparse.lean) prove the clause bound by unit propagation, branching, and eliminating a variable when one polarity occurs in just one distinct clause.
 * [Restriction.lean](Beavers/Restriction.lean) proves $B(n+1,m+k)\ge B(n,m)+k$ for feasible $(n,m)$ and $1\le k\le2^n$. A new selector chooses between an extremal formula and a minimally unsatisfiable k-clause formula. Restricting the selector preserves a proof of the first formula and accounts separately for at least k resolutions needed by the second. Iterating it to add $d$ variables requires at least $d$ extra clauses.
 * [Branch.lean](Beavers/Branch.lean) combines both budgets. If one sign occurs only once, choose the cheaper of elimination and a split. Otherwise each side of a split removes at least two clauses. A binary clause creates a unit on one side. If all clauses have width at least three, [Incidence.lean](Beavers/Incidence.lean) finds a variable occurring at least as often as the average. When every literal occurs exactly twice, each branch leaves another variable with at most one occurrence of one sign.
-* [Profile.lean](Beavers/Profile.lean) checks the upper bounds for the table in the kernel. Run `python3 tools/profile.py` to reproduce its proposed rows. [Residual.lean](Beavers/Residual.lean) lifts proofs from the smaller problems back to the original input.
+* [CoreStep.lean](Beavers/CoreStep.lean) tracks exact dimensions after saturation. If every literal occurs at least twice, dropping two or three clauses keeps all the nonpivot variables active. A binary clause then lets one branch eliminate a unit. If both endpoints occur exactly twice in each sign, the other branch has a variable occurring only once in each sign.
+* [Profile.lean](Beavers/Profile.lean) checks the bounds for arbitrary subproblems and [CoreProfile.lean](Beavers/CoreProfile.lean) checks the sharper bounds for exact dimensions. Run `python3 tools/profile.py` and `python3 tools/core_profile.py` to reproduce the proposed rows. [Residual.lean](Beavers/Residual.lean) lifts proofs from the smaller problems back to the original input.

@@ -3,7 +3,7 @@ import Beavers.ExactCycle
 import Beavers.FourNine
 import Beavers.FourTen
 import Beavers.FiveEight
-import Beavers.FiveEightUpper
+import Beavers.CoreProfile
 import Beavers.SixNine
 
 /-! Computable bounds for the exact dimensions. Lower bounds may be
@@ -75,7 +75,7 @@ def lower (n m : Nat) : Nat :=
 def upper (n m : Nat) :=
   if feasible n m then
     if m = n+1 then n else if m = n+2 then 2*n-1
-    else if n = 5 ∧ m = 8 then 10 else Budget.upper n m
+    else if n ≤ 10 ∧ m ≤ 16 then (Small.CoreStep.row n).exactSize m else Budget.upper n m
   else 0
 
 theorem bounds (n m) : lower n m ≤ B n m ∧ B n m ≤ upper n m := by
@@ -101,10 +101,10 @@ theorem bounds (n m) : lower n m ≤ B n m ∧ B n m ≤ upper n m := by
         exact Nat.le_of_eq (B_two h)
       · split
         · rename_i h
-          obtain ⟨rfl,rfl⟩ := h
-          apply (B_spec 5 8).2
+          obtain ⟨hn,hm⟩ := h
+          apply (B_spec n m).2
           intro F e
-          exact (Small.five_eight_ten e.core (by simp) e.size).finish
+          exact (Small.CoreStep.upper hn hm e.core List.length_range e.size).finish
         · exact Nat.le_trans (B_le_budget n m) (Budget.bounds n m).2
   · simp [lower,upper,ok,B_empty ok]
 
