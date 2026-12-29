@@ -1,7 +1,8 @@
 import Beavers.Certificate
 
-/-! A prefix checker for ordinary resolution. Where no certificate with
-k+1 points is available, check one more resolution with k points. -/
+/-! A prefix checker for ordinary resolution. If there is no packing of
+k+1 points, check one more resolution with k points. This can be iterated
+for the few branches where several smaller certificates are needed. -/
 namespace Beavers.Certificate.Prefix
 
 def evenMask : Nat → Nat
@@ -40,12 +41,20 @@ def visit (f : Nat → List Nat → Bool) : List Nat → Bool
   | [] => true
   | c :: tail => f c tail && visit f tail
 
-def test (N : Nat) (db size db' size' : Nat) (L moves : List Nat) (mask : Nat) (d : Nat) : Bool :=
+def testWith (N db size : Nat) (backup : List Nat → List Nat → Bool) (L moves : List Nat) (mask : Nat) (d : Nat) : Bool :=
   match d with
-  | 0 => mask != 0 || fallback db' size' L moves
+  | 0 => mask != 0 || backup L moves
   | t+1 => (mask != 0 || L.all (· != 0)) && visit (fun r tail =>
-      test N db size db' size' (r :: L) (newMoves N r L tail)
+      testWith N db size backup (r :: L) (newMoves N r L tail)
         (mask &&& lookup db size r) t) moves
+
+def test (N db size db' size' : Nat) :=
+  testWith N db size (fallback db' size')
+
+/-- Recompute the mask in a new table and check one additional step. -/
+def resume (N db size : Nat) (backup : List Nat → List Nat → Bool) (L moves : List Nat) : Bool :=
+  testWith N db size backup L moves
+    (L.foldr (fun c m => m &&& lookup db size c) (2^size-1)) 1
 
 def Clean (C : Clause) := ¬ ∃ i, C (i,true) ∧ C (i,false)
 
@@ -163,7 +172,7 @@ theorem all_moves {L x} (g : Good N L) (a : Legal N L x) : x ∈ allMoves N L :=
     · exact m
     · exact old _ (ih (fun c m => g c (List.mem_cons_of_mem _ m)) m)
 
-private theorem legal_info {L x} (a : Legal N L x) (h : ∀ c ∈ L, c < 2^(2*N)) :
+theorem legal_info {L x} (a : Legal N L x) (h : ∀ c ∈ L, c < 2^(2*N)) :
     x < 2^(2*N) ∧ Clean (decode N x) ∧
     Derive (L.map (decode N)) ((x :: L).map (decode N)) 1 0 := by
   obtain ⟨c,m,d,n,i,p,q,z,rfl⟩ := a
@@ -181,13 +190,13 @@ def Active (N : Nat) (L : List Nat) (k x : Nat) :=
 
 def Ready (N : Nat) (L moves : List Nat) (k : Nat) := ∀ x, Active N L k x → x ∈ moves
 
-private theorem cannot {L k} (h : Strong L k) : ¬ Cheap L k := by
+theorem cannot {L k} (h : Strong L k) : ¬ Cheap L k := by
   rintro ⟨G,r,t,s,u⟩
   obtain ⟨W,w,pk,e,q,p⟩ := h
   subst k
   exact Nat.not_lt_of_le (tight_lower pk q p t s) u
 
-private theorem first {L k j} (h : ¬ Cheap (L.map (decode N)) j) (hj : 0 < j)
+theorem first {L k j} (h : ¬ Cheap (L.map (decode N)) j) (hj : 0 < j)
     (a : Cheap (L.map (decode N)) (k+1)) : ∃ x, Active N L k x := by
   obtain ⟨G,r,t,s,u⟩ := a
   induction r using Nat.strongRecOn generalizing G with
@@ -212,7 +221,7 @@ private theorem first {L k j} (h : ¬ Cheap (L.map (decode N)) j) (hj : 0 < j)
       have e : R = empty := funext fun l => propext ⟨t l,False.elim⟩
       exact ih w (by omega) H d (e ▸ m) (by omega)
 
-private theorem next_ready {L x moves k}
+theorem next_ready {L x moves k}
     (der : Derive (L.map (decode N)) ((x :: L).map (decode N)) 1 0)
     (g : Good N (x :: L)) (ready : Ready N L (x :: moves) (k+1)) :
     Ready N (x :: L) (newMoves N x L moves) k := by
@@ -237,21 +246,23 @@ private theorem step {db size L mask c} (inv : Matches N db size L mask) (b : c 
   · exact ⟨(inv x m).1,fun j e => (inv x m).2 j (by
       rw [Nat.testBit_and,Bool.and_eq_true] at e; exact e.1)⟩
 
-private theorem reserve {k db W L moves} (pos : 0 < k) (tab : Trusted N db W k)
+theorem mask_ok {db size L} (b : ∀ c ∈ L, c < 2^(2*N)) :
+    let mask := L.foldr (fun c m => m &&& lookup db size c) (2^size-1)
+    mask < 2^size ∧ Matches N db size L mask := by
+  induction L with
+  | nil =>
+    have := Nat.two_pow_pos size
+    exact ⟨show 2^size - 1 < 2^size by omega,by simp [Matches]⟩
+  | cons c M ih =>
+    have h := ih (fun x m => b x (List.mem_cons_of_mem _ m))
+    exact ⟨Nat.lt_of_le_of_lt Nat.and_le_left h.1,step h.2 (b c List.mem_cons_self)⟩
+
+theorem reserve {k db W L moves} (pos : 0 < k) (tab : Trusted N db W k)
     (b : ∀ c ∈ L, c < 2^(2*N)) (ready : Ready N L moves k)
     (ok : fallback db W.length L moves) : ¬ Cheap (L.map (decode N)) (k+1) := by
   let f := fun c m => m &&& lookup db W.length c
   let mask := L.foldr f (2^W.length-1)
-  have aux (M : List Nat) (a : ∀ c ∈ M, c < 2^(2*N)) :
-      M.foldr f (2^W.length-1) < 2^W.length ∧ Matches N db W.length M (M.foldr f (2^W.length-1)) := by
-    induction M with
-    | nil =>
-      have := Nat.two_pow_pos W.length
-      exact ⟨show 2^W.length - 1 < 2^W.length by omega,by simp [Matches]⟩
-    | cons c M ih =>
-      have h := ih (fun x m => a x (List.mem_cons_of_mem _ m))
-      exact ⟨Nat.lt_of_le_of_lt Nat.and_le_left h.1,step h.2 (a c List.mem_cons_self)⟩
-  have inv := aux L b
+  have inv := mask_ok (db := db) (size := W.length) b
   have h := Bool.and_eq_true_iff.mp ok
   have pk := tab.strong inv.1 inv.2 (bne_iff_ne.mp h.1)
   intro cheap
@@ -261,19 +272,27 @@ private theorem reserve {k db W L moves} (pos : 0 < k) (tab : Trusted N db W k)
   exact cannot (tab.strong (Nat.lt_of_le_of_lt Nat.and_le_left inv.1)
     (step inv.2 (legal_info a.1 b).1) nz) a.2.2
 
-theorem sound {k db W db' W' L moves mask d} (pos : 0 < k) (tab : Trusted N db W (k+1)) (tab' : Trusted N db' W' k)
+def Covers (N k : Nat) (backup : List Nat → List Nat → Bool) : Prop :=
+  ∀ {L moves}, Good N L → Ready N L moves k → (∀ c ∈ L, c < 2^(2*N)) →
+    backup L moves → ¬ Cheap (L.map (decode N)) (k+1)
+
+theorem fallback_ok {k db W} (pos : 0 < k) (tab : Trusted N db W k) :
+    Covers N k (fallback db W.length) := fun _ ready b t => reserve pos tab b ready t
+
+theorem soundWith {k db W L moves mask d backup} (tab : Trusted N db W (k+1))
+    (other : Covers N k backup)
     (good : Good N L) (ready : Ready N L moves (k+d))
     (bound : mask < 2^W.length) (inv : Matches N db W.length L mask)
-    (h : test N db W.length db' W'.length L moves mask d) :
+    (h : testWith N db W.length backup L moves mask d) :
     ¬ Cheap (L.map (decode N)) (k+1+d) := by
   induction d generalizing L moves mask with
   | zero =>
-    rw [test,Bool.or_eq_true] at h
+    rw [testWith,Bool.or_eq_true] at h
     rcases h with nz | f
     · exact cannot (tab.strong bound inv (bne_iff_ne.mp nz))
-    · exact reserve pos tab' (fun c m => (inv c m).1) ready f
+    · exact other good ready (fun c m => (inv c m).1) f
   | succ d ih =>
-    rw [test,Bool.and_eq_true] at h
+    rw [testWith,Bool.and_eq_true] at h
     obtain ⟨nz,v⟩ := h
     intro cheap
     have no : ¬ Cheap (L.map (decode N)) 1 := by
@@ -314,6 +333,20 @@ theorem sound {k db W db' W' L moves mask d} (pos : 0 < k) (tab : Trusted N db W
         intro z u
         exact (List.mem_cons.mp (ready z u)).resolve_left (by rintro rfl; contradiction)
 
+theorem resume_ok {k db W backup} (tab : Trusted N db W (k+1)) (other : Covers N k backup) :
+    Covers N (k+1) (resume N db W.length backup) := by
+  intro L moves good ready b t
+  have inv := mask_ok (db := db) (size := W.length) b
+  exact soundWith (d := 1) tab other good ready inv.1 inv.2 t
+
+theorem sound {k db W db' W' L moves mask d} (pos : 0 < k)
+    (tab : Trusted N db W (k+1)) (tab' : Trusted N db' W' k)
+    (good : Good N L) (ready : Ready N L moves (k+d))
+    (bound : mask < 2^W.length) (inv : Matches N db W.length L mask)
+    (h : test N db W.length db' W'.length L moves mask d) :
+    ¬ Cheap (L.map (decode N)) (k+1+d) :=
+  soundWith tab (fallback_ok pos tab') good ready bound inv h
+
 def Input (N : Nat) (L : List Nat) : Prop :=
   (∀ c ∈ L, ∀ i ∈ List.range N, c.testBit (2*i+1) → c.testBit (2*i) = false) ∧
   (∀ i ∈ List.range N, ∃ c ∈ L, c.testBit (2*i+1)) ∧
@@ -321,7 +354,7 @@ def Input (N : Nat) (L : List Nat) : Prop :=
 
 instance (N L) : Decidable (Input N L) := by unfold Input; infer_instance
 
-private theorem covers {L} (ok : Input N L) : Unsat (L.map (decode N)) := by
+theorem covers {L} (ok : Input N L) : Unsat (L.map (decode N)) := by
   intro v m
   have ex (n : Nat) : ∃ w ∈ Near.cube n, ∀ i < n, w i = v i := by
     induction n with

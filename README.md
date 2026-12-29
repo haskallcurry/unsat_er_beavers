@@ -18,13 +18,13 @@ Every entry is verified in Lean. A single number is exact. A range gives inclusi
 | 7 |  |  | 6 | 8 | 9 | 6 |  |  |  |  |  |  |
 | 8 |  |  | 7 | 11 | 10 | 11 | 7 |  |  |  |  |  |
 | 9 |  |  |  | 11 | 13 | 13 | 13 | 8 |  |  |  |  |
-| 10 |  |  |  | 11 | 13–19 | 14–20 | 14–21 | 15 | 9 |  |  |  |
-| 11 |  |  |  | 11 | 14–20 | 15–25 | 15–25 | 15–25 | 17 | 10 |  |  |
-| 12 |  |  |  | 12 | 15–23 | 16–32 | 16–32 | 16–35 | 17–31 | 19 | 11 |  |
-| 13 |  |  |  | 13 | 16–23 | 17–33 | 17–41 | 17–47 | 18–45 | 19–35 | 21 | 12 |
-| 14 |  |  |  | 13 | 17–23 | 18–40 | 18–53 | 18–54 | 19–61 | 20–53 | 21–39 | 23 |
-| 15 |  |  |  | 14 | 18–25 | 19–43 | 19–58 | 19–68 | 20–83 | 21–77 | 22–65 | 23–43 |
-| 16 |  |  |  | 15 | 19–25 | 20–47 | 20–66 | 20–87 | 21–95 | 22–107 | 23–93 | 24–75 |
+| 10 |  |  |  | 11 | 15–19 | 14–20 | 14–21 | 15 | 9 |  |  |  |
+| 11 |  |  |  | 11 | 14–20 | 16–25 | 15–25 | 15–25 | 17 | 10 |  |  |
+| 12 |  |  |  | 12 | 15–23 | 17–32 | 17–32 | 16–35 | 17–31 | 19 | 11 |  |
+| 13 |  |  |  | 13 | 16–23 | 18–33 | 18–41 | 18–47 | 18–45 | 19–35 | 21 | 12 |
+| 14 |  |  |  | 13 | 17–23 | 19–40 | 19–53 | 19–54 | 19–61 | 20–53 | 21–39 | 23 |
+| 15 |  |  |  | 14 | 18–25 | 20–43 | 20–58 | 20–68 | 20–83 | 21–77 | 22–65 | 23–43 |
+| 16 |  |  |  | 15 | 19–25 | 21–47 | 21–66 | 21–87 | 21–95 | 22–107 | 23–93 | 24–75 |
 
 The command `lake exe bounds --table` prints this table. [Beavers.bounds](Beavers/Bounds.lean) proves that the endpoints enclose B, and [feasible_iff](Beavers/Number.lean) proves the blank-cell rule. The certificate checks run in the Lean kernel.
 
@@ -145,7 +145,7 @@ For ordinary resolution, [Prefix.lean](Beavers/Prefix.lean) checks every possibl
 
 Otherwise a binary clause $x\lor y$ in the saturated formula has companions containing $x\lor\neg y$ and $\neg x\lor y$. After handling companions of width two, [coordinate permutations and sign changes](Beavers/CoverSymmetry.lean) reduce the three clauses to 20 patterns. [CoverSound.lean](Beavers/CoverSound.lean) proves that a search extending these patterns covers every remaining case. Each step picks an uncovered assignment and tries all compatible faces containing it. The kernel checks the search and the resulting decision trees. Run `python3 tools/cover.py` to regenerate the hints.
 
-All witness tables can be regenerated with `python3 tools/certificates.py` (Python 3.10+). The script groups prefixes that share witnesses and computes the weights by minimizing the number of decision-tree leaves on each face. Lean checks the certificates in the kernel. Building the project requires only Lean and Lake.
+The lower-bound witnesses through nine clauses can be regenerated with `python3 tools/certificates.py` (Python 3.10+). The script groups prefixes that share witnesses and computes the weights by minimizing the number of decision-tree leaves on each face. Lean checks the certificates in the kernel. Building the project requires only Lean and Lake.
 
 ### Why nine clauses can take thirteen steps
 
@@ -176,6 +176,21 @@ Here all four-step prefixes already admit nine-point certificates. The [same pai
 [SixNineUpper.lean](Beavers/SixNineUpper.lean) proves the matching upper bound and combines all cases to give **at most 13 steps for any nine clauses**. The six-variable case starts by ruling out units and variables occurring only once in one sign. If every clause has width at least three, [SixNineWide.lean](Beavers/SixNineWide.lean) shows that a hypothetical counterexample has at most five occurrences per variable. Some sign occurs three times. Splitting on it leaves six clauses on five variables, with at most two clauses shortened. Their faces can just cover the cube, so they must partition it. [Partition.lean](Beavers/Partition.lean) proves that a partition into $n+1$ faces using all $n$ coordinates fixes some coordinate in every face. That would give six occurrences of one variable.
 
 With a binary clause, [CoverSixSymmetry.lean](Beavers/CoverSixSymmetry.lean) reduces the initial triples to 41 patterns. The search tracks which clauses can cover an uncovered assignment and which can supply a missing literal. [CoverSixReserve.lean](Beavers/CoverSixReserve.lean) counts how many clauses are needed when these sets of candidates are disjoint. If only one slot remains, all requirements outside those sets must be met by the same clause. [CoverSixSound.lean](Beavers/CoverSixSound.lean) verifies the search, and [CoverTree.lean](Beavers/CoverTree.lean) checks the proofs, allowing later trees to reuse earlier results. Run `python3 tools/cover6.py` to regenerate the hints.
+
+### Ten clauses requiring at least fifteen steps
+
+The [five-variable example](Beavers/FiveTen.lean) excludes these faces, again in order $x_4,\ldots,x_0$.
+
+```text
+000**   0*100   *0*01   *011*   01**1
+111**   1*011   *1*10   *100*   10**0
+```
+
+For ordinary resolution, [FiveTenOrdinary.lean](Beavers/FiveTenOrdinary.lean) groups the 36 possible first resolutions into four classes under [signed permutations](Beavers/PrefixSymmetry.lean) preserving the input. After five resolutions a ten-point certificate usually suffices. Where it fails, the search checks up to three further resolutions, reducing the certificate size by one each time. Run `python3 tools/five_ten.py` to regenerate the hints.
+
+[GateReuse.lean](Beavers/GateReuse.lean) handles introductions. A proof costing at most 14 steps with an indispensable last gate has to use all ten input clauses and the gate’s three defining clauses. That leaves at most 13 resolutions, so tracing back from the empty clause can merge at most one pair of requests for the same line. [Reuse.lean](Beavers/Reuse.lean) lets us charge for deriving this shared line once and make it free in the rest of the proof.
+
+[BlockWeight.lean](Beavers/BlockWeight.lean) groups private assignments by the unique input clause they falsify. Each group contributes one to the cost of deriving the shared line if it contains a point falsifying that line, and one to the remaining cost if it contains a point satisfying it. A split group therefore gives a total of at least eleven. When no group splits, the proof checks two special pairs of groups. At least one pair stays entirely on one side and contributes an extra unit there. In either case the total exceeds the ten units available from the inputs.
 
 ### Other proof ideas
 

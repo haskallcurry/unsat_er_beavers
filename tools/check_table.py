@@ -51,7 +51,8 @@ def check_faces(readme):
     for i, (x, y) in enumerate(zip(top, bottom)):
         assert x.index("*") == i and x.translate(str.maketrans("01", "10")) == y
     assert len({s.replace("*", b) for s in top + bottom for b in "01"}) == 16
-    for block, name, n in zip(blocks, ["Eight", "NineInput", "SixNine"], [4, 5, 6], strict=True):
+    examples = [("Eight", 4), ("NineInput", 5), ("SixNine", 6), ("FiveTenSteps", 5)]
+    for block, (name, n) in zip(blocks, examples, strict=True):
         faces = block.split()
         assert all(len(s) == n for s in faces)
         codes = [sum(1 << (2*i + int(b == "0")) for i, b in enumerate(reversed(s)) if b != "*")

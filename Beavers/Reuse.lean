@@ -1,0 +1,154 @@
+import Beavers.Overhead
+
+/-! Trace a resolution DAG backwards from its requested lines. If r
+resolutions use r distinct inputs for one output, the trace can merge
+at most one pair of requests. At that one merge, pay for the reused
+clause once and use a second weight making the clause free thereafter. -/
+namespace Beavers.Reuse
+open Classical
+
+def Subadditive (w : Clause → Nat) :=
+  ∀ C D i, w (resolve C D i) ≤ w C + w D
+
+def total (w : Clause → Nat) (L : CNF) := (L.map w).sum
+
+@[simp] theorem cons_total (w C L) : total w (C :: L) = w C + total w L := by
+  simp [total]
+
+theorem max_sub {w v} (h : Subadditive w) (g : Subadditive v) :
+    Subadditive (fun C => max (w C) (v C)) := by
+  intro C D i
+  have := h C D i
+  have := g C D i
+  dsimp
+  omega
+
+def Transfers (L S : CNF) : Prop := ∀ w, Subadditive w → total w L ≤ total w S
+
+def Shares (L S : CNF) : Prop :=
+  ∃ R, ∀ w v, Subadditive w → Subadditive v → v R = 0 →
+    w R + total v L ≤ total (fun C => max (w C) (v C)) S
+
+structure Trace (L S : CNF) (r : Nat) : Prop where
+  bound : S.length ≤ L.length + r
+  tight : S.length = L.length + r → Transfers L S
+  near : L.length + r ≤ S.length + 1 → Transfers L S ∨ Shares L S
+
+variable {L S M : CNF} {r t : Nat}
+
+theorem Trace.trans (a : Trace L M r) (b : Trace M S t) : Trace L S (r+t) := by
+  have := a.bound
+  have := b.bound
+  have both (x : Transfers L M) (y : Transfers M S) : Transfers L S :=
+    fun w h => Nat.le_trans (x w h) (y w h)
+  refine ⟨by omega,fun e => both (a.tight (by omega)) (b.tight (by omega)),?_⟩
+  intro few
+  by_cases eq : M.length = L.length + r
+  · have x := a.tight eq
+    rcases b.near (by omega) with y | ⟨R,y⟩
+    · exact Or.inl (both x y)
+    refine Or.inr ⟨R,fun w v h g z => ?_⟩
+    exact Nat.le_trans (Nat.add_le_add_left (x v g) _) (y w v h g z)
+  have y := b.tight (by omega)
+  rcases a.near (by omega) with x | ⟨R,x⟩
+  · exact Or.inl (both x y)
+  exact Or.inr ⟨R,fun w v h g z => Nat.le_trans (x w v h g z) (y _ (max_sub h g))⟩
+
+private theorem Trace.single (b : S.length ≤ L.length+r) (a : Transfers L S) :
+    Trace L S r := ⟨b,fun _ => a,fun _ => Or.inl a⟩
+
+private theorem Trace.cons (a : Trace L S 0) (C : Clause) : Trace (C :: L) (C :: S) 0 := by
+  have := a.bound
+  have same (t : Transfers L S) : Transfers (C :: L) (C :: S) := by
+    intro w h
+    simpa using Nat.add_le_add_left (t w h) (w C)
+  refine ⟨by simp; omega,fun e => same (a.tight (by simpa using e)),?_⟩
+  intro le
+  simp only [List.length_cons] at le
+  rcases a.near (by omega) with t | ⟨R,x⟩
+  · exact Or.inl (same t)
+  refine Or.inr ⟨R,?_⟩
+  intro w v h g z
+  have := x w v h g z
+  simp only [cons_total]
+  omega
+
+private theorem merge {C} (m : C ∈ S) : Trace (C :: S) S 0 := by
+  refine ⟨by simp,by simp,fun _ => Or.inr ⟨C,?_⟩⟩
+  intro w v _ _ z
+  obtain ⟨A,B,rfl⟩ := List.mem_iff_append.mp m
+  have le (T : CNF) : total v T ≤ total (fun D => max (w D) (v D)) T := by
+    induction T with
+    | nil => exact Nat.le_refl _
+    | cons D T ih => simp only [cons_total]; omega
+  have := le A
+  have := le B
+  simp only [total,List.map_cons,List.map_append,List.sum_append,List.sum_cons] at *
+  omega
+
+/-- Collapse duplicate requests and count each collapse against the
+one unit of slack permitted by the near-equality hypothesis. -/
+private theorem unique (L : CNF) :
+    ∃ S, S.Nodup ∧ S ⊆ L ∧ L ⊆ S ∧ Trace L S 0 := by
+  induction L with
+  | nil => exact ⟨[],by simp,by simp,by simp,Trace.single (by simp) (fun _ _ => Nat.le_refl _)⟩
+  | cons C L ih =>
+    obtain ⟨S,nd,u,v,a⟩ := ih
+    by_cases m : C ∈ S
+    · exact ⟨S,nd,List.subset_cons_of_subset _ u,List.cons_subset.mpr ⟨m,v⟩,
+        (a.cons C).trans (merge m)⟩
+    exact ⟨C :: S,List.nodup_cons.mpr ⟨m,nd⟩,List.cons_subset_cons _ u,
+      List.cons_subset_cons _ v,a.cons C⟩
+
+private theorem erase_total {C} (m : C ∈ L) (w) :
+    total w L = w C + total w (L.erase C) := by
+  induction L with
+  | nil => contradiction
+  | cons D L ih =>
+    by_cases e : D = C
+    · subst D; simp
+    rw [List.erase_cons_tail (by simp [e]),cons_total,cons_total,ih ((List.mem_cons.mp m).resolve_left (Ne.symm e))]
+    omega
+
+theorem trace {F G} (d : Derive F G r 0) (L : CNF) (nd : L.Nodup) (sub : L ⊆ G) :
+    ∃ S : CNF, S.Nodup ∧ S ⊆ F ∧ Trace L S r ∧
+      ∃ J t, Derive S J t 0 ∧ L ⊆ J ∧ t ≤ r := by
+  generalize he : 0 = e at d
+  induction d generalizing L with
+  | start =>
+    exact ⟨L,nd,sub,Trace.single (by simp) (fun _ _ => Nat.le_refl _),
+      L,0,.start,List.Subset.refl _,Nat.le_refl _⟩
+  | ext => contradiction
+  | @res H r _ C D i prev c d p q ih =>
+    let R := resolve C D i
+    by_cases use : R ∈ L
+    · let A := C :: D :: L.erase R
+      have m : L.erase R ⊆ H := by
+        intro X x
+        obtain ⟨n,u⟩ := nd.mem_erase_iff.mp x
+        exact (List.mem_cons.mp (sub u)).resolve_left n
+      have one : Trace L A 1 := by
+        apply Trace.single
+        · have := List.length_erase_of_mem use
+          have := List.length_pos_of_mem use
+          simp only [A,List.length_cons]; omega
+        intro w h
+        rw [erase_total use]
+        have t : w R ≤ w C + w D := h C D i
+        simp only [A,cons_total]; omega
+      obtain ⟨M,ok,x,y,zero⟩ := unique A
+      obtain ⟨S,n,v,z,J,t,f,w,l⟩ := ih M ok
+        (List.Subset.trans x (by simp [A,List.cons_subset,c,d,m])) he
+      have a : A ⊆ J := List.Subset.trans y w
+      obtain ⟨b,u⟩ := List.cons_subset.mp a
+      obtain ⟨g,j⟩ := List.cons_subset.mp u
+      refine ⟨S,n,v,?_,_,_,f.res b g p q,List.Subset.trans
+        (List.perm_cons_erase use).subset (List.cons_subset_cons _ j),by omega⟩
+      simpa only [Nat.add_zero,Nat.add_comm 1] using ((one.trans zero).trans z)
+    · obtain ⟨S,n,v,z,J,t,f,w,l⟩ := ih L nd (fun _ a =>
+        (List.mem_cons.mp (sub a)).resolve_left (by rintro rfl; contradiction)) he
+      have := z.bound
+      exact ⟨S,n,v,⟨by omega,by intro; omega,fun e => Or.inl (z.tight (by omega))⟩,
+        J,t,f,w,by omega⟩
+
+end Beavers.Reuse
