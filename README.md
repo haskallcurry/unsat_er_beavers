@@ -17,8 +17,8 @@ Every entry is verified in Lean. A single number is exact. A range gives inclusi
 | 6 |  |  | 5 | 7 | 5 |  |  |  |  |  |
 | 7 |  |  | 6 | 8 | 9 | 6 |  |  |  |  |
 | 8 |  |  | 7 | 11 | 10–11 | 11 | 7 |  |  |  |
-| 9 |  |  |  | 11 | 13–15 | 11–18 | 13 | 8 |  |  |
-| 10 |  |  |  | 11 | 13–19 | 14–21 | 13–23 | 15 | 9 |  |
+| 9 |  |  |  | 11 | 13–15 | 13–18 | 13 | 8 |  |  |
+| 10 |  |  |  | 11 | 13–19 | 14–21 | 14–23 | 15 | 9 |  |
 | 11 |  |  |  | 11 | 14–20 | 15–28 | 15–31 | 15–32 | 17 | 10 |
 | 12 |  |  |  | 12 | 15–23 | 16–32 | 16–38 | 16–43 | 17–45 | 19 |
 | 13 |  |  |  | 13 | 16–23 | 17–35 | 17–49 | 17–55 | 18–57 | 19–58 |
@@ -127,7 +127,7 @@ For ordinary resolution, [Prefix.lean](Beavers/Prefix.lean) checks every possibl
 
 All witness tables can be regenerated with `python3 tools/certificates.py` (Python 3.10+). The script groups prefixes that share witnesses and computes the weights by minimizing the number of decision-tree leaves on each face. Lean checks the certificates in the kernel. Building the project requires only Lean and Lake.
 
-### A nine-clause example requiring at least thirteen steps
+### Nine-clause examples requiring at least thirteen steps
 
 The nine clauses of [NineInput.lean](Beavers/NineInput.lean) exclude these faces of the five-dimensional cube, in order $x_4,x_3,x_2,x_1,x_0$.
 
@@ -140,6 +140,16 @@ The nine clauses of [NineInput.lean](Beavers/NineInput.lean) exclude these faces
 [Pairs.lean](Beavers/Pairs.lean) pairs two private assignments per clause. Each possible nonconstant pivot, including the output of one OR introduction, separates some pair. Count the pairs containing a falsifying assignment and add one if the clause is false on every selected assignment. This weight is subadditive under resolution. Each input has weight one, the gate clauses have weight zero, and the empty clause has weight ten. [Tight.lean](Beavers/Tight.lean) uses the weight to show that any ER refutation costing at most twelve would give an ordinary refutation at that cost.
 
 [Prefix.lean](Beavers/Prefix.lean) checks four ordinary resolutions. In most cases a nine-point certificate forces at least nine more steps. Where that fails, the checker considers a fifth resolution and verifies an eight-point certificate. Both cases give a total of at least thirteen. The proof permits independent resolutions to be reordered and removes tautological lines. [Nine.lean](Beavers/Nine.lean) combines the arguments.
+
+The [six-variable example](Beavers/SixNine.lean) excludes these faces, now in order $x_5,\ldots,x_0$.
+
+```text
+01****   *0*00*   *00**0
+**0*11   ***101   001***
+11*0**   1**1*0   1*1*1*
+```
+
+Here all four-step prefixes already admit nine-point certificates. The [same pair check](Beavers/PairCertificate.lean) applies to both examples. Together with the seven-variable cycle this gives $B(n,9)\ge13$ for $n=5,6,7$.
 
 ### Other proof ideas
 

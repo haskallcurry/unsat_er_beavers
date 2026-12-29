@@ -3,6 +3,7 @@ import Beavers.ExactCycle
 import Beavers.FourNine
 import Beavers.FourTen
 import Beavers.FiveEight
+import Beavers.SixNine
 
 /-! Computable bounds for the exact dimensions. Lower bounds may be
 transported only by constructions which use the required number of
@@ -51,7 +52,8 @@ def witnesses : List Witness :=
    ⟨4,9,11,by decide,Certificate.FourNine.lower⟩,
    ⟨4,10,11,by decide,Certificate.FourTen.lower⟩,
    ⟨5,8,10,by decide,Certificate.FiveEight.lower⟩,
-   ⟨5,9,13,by decide,Certificate.Nine.lower⟩]
+   ⟨5,9,13,by decide,Certificate.Nine.lower⟩,
+   ⟨6,9,13,by decide,Certificate.SixNine.lower⟩]
 
 def initialBound (n m : Nat) :=
   (witnesses.map fun w => witnessBound w.vars w.clauses w.cost n m).foldr max (m-1)

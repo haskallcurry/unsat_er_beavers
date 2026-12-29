@@ -1,4 +1,4 @@
-"""Generate the Lean certificates for the four- and five-variable lower bounds.
+"""Generate the Lean certificates for the small lower bounds.
 
 Run with Python 3.10+ from the repository root. Lean independently checks
 the supplied witnesses, including every possible resolution prefix.
@@ -6,6 +6,7 @@ the supplied witnesses, including every possible resolution prefix.
 
 from functools import cache
 from itertools import combinations, product
+from math import prod
 from pathlib import Path
 
 
@@ -49,11 +50,11 @@ class Cube:
                     return common | (common >> distance)
         return 0
 
-    def weights(self, faces):
-        """Count the fewest decision tree leaves needed on each face."""
+    def weights(self, covered):
+        """Count decision tree leaves, starting with all one-leaf faces."""
         table = {0: 0}
         for x in self.faces:
-            if any(x & ~y == 0 for y in faces):
+            if x in covered:
                 table[x] = 1
             else:
                 table[x] = min(table[a] + table[b] for a, b in self.splits[x])
@@ -66,7 +67,21 @@ class Cube:
              and sum((y >> v) & 1 for y in inputs) == 1]
             for x in inputs
         ]
-        choices = [sum(t) for t in product(*private)]
+        size = prod(map(len, private))
+        if self.n < 6 or size <= 8192:
+            choices = [sum(t) for t in product(*private)]
+        else:
+            # At six variables there are nearly two million choices.
+            # Sample by stepping through the mixed-radix indices. Lean
+            # checks coverage, so this heuristic cannot weaken the result.
+            def choose(i):
+                w = 0
+                for p in reversed(private):
+                    i, j = divmod(i, len(p))
+                    w |= p[j]
+                return w
+
+            choices = [choose(7919 * i % size) for i in range(8192)]
         valid = {x: sum(1 << j for j, w in enumerate(choices) if (w & x).bit_count() <= 1)
                  for x in self.faces}
         return choices, valid
@@ -122,7 +137,7 @@ class Search:
         while todo:
             faces = set(self.inputs)
             covered = set().union(*(subs[x] for x in self.inputs))
-            bits, rest = self.all_choices, []
+            bits, rest, failed = self.all_choices, [], set()
             for p in todo:
                 if p <= covered:
                     continue
@@ -133,15 +148,20 @@ class Search:
                         test &= self.valid[x]
                 else:
                     test = self.packing(faces | extra, k, cube.full)
-                if not test or cube.weights(faces | extra)[cube.full] <= k:
+                if not test or extra in failed:
+                    rest.append(p)
+                    continue
+                extended = covered.union(*(subs[x] for x in extra))
+                if cube.weights(extended)[cube.full] <= k:
+                    # Adding more faces can only decrease the optimum.
+                    failed.add(extra)
                     rest.append(p)
                     continue
                 faces |= extra
-                for x in extra:
-                    covered |= subs[x]
+                covered = extended
                 bits = test
             assert len(rest) < len(todo)
-            yield self.packing(faces, k, cube.full), cube.weights(faces)
+            yield self.packing(faces, k, cube.full), cube.weights(covered)
             todo = rest
 
     def groups(self, depth):
@@ -179,7 +199,7 @@ theorem good{k} : Trusted {cube.n} db{k} samples{k} {k} := Prefix.unused _ _
                 db |= 1 << (c * len(samples) + j)
         pairs.append(f"({points},\n    {chunks(rank)})")
     data = ",\n   ".join(pairs)
-    proof = "checkWitnesses_ok (by decide +kernel)" if cube.n == 5 else "by decide +kernel"
+    proof = "checkWitnesses_ok (by decide +kernel)" if cube.n >= 5 else "by decide +kernel"
     return f"""def samples{k} : List (List Nat × Nat) :=
   [{data}]
 
@@ -214,6 +234,11 @@ namespace Beavers.Certificate.{name}
         for k, groups in [(m, main), (m-1, extra)]:
             Path("Beavers", f"Nine{k}.lean").write_text(header + render(cube, k, groups) + end)
         return
+    if name == "SixNine":
+        assert not extra
+        body = render(cube, m, main) + "\n" + render(cube, m-1, extra)
+        Path("Beavers/SixNineData.lean").write_text(header + body + end)
+        return
     body = f"def inputs : List Nat := {codes}\n\n"
     body += render(cube, m, main) + "\n" + render(cube, m-1, extra)
     body += f"""
@@ -236,3 +261,4 @@ if __name__ == "__main__":
     generate("FourTen", "000* 0010 *011 0100 01*1 *110 10*0 1001 110* 1111", 1)
     generate("FiveEight", "00*** 01000 **001 *1*10 ***11 *110* 1*0*0 101**", 2)
     generate("Nine", "01*** 00*00 **001 *001* *01*1 **110 1*0*0 11*11 1*10*", 4)
+    generate("SixNine", "01**** *0*00* *00**0 **0*11 ***101 001*** 11*0** 1**1*0 1*1*1*", 4)
