@@ -16,15 +16,15 @@ A single number is exact. A range gives inclusive lower and upper bounds. The se
 | 5 |  |  | 5 |  |  |  |  |  |  |  |
 | 6 |  |  | 5 | 7 |  |  |  |  |  |  |
 | 7 |  |  | 6 | 8 | 9 |  |  |  |  |  |
-| 8 |  |  | 7 | 11 | 11–15 | 11–15 |  |  |  |  |
-| 9 |  |  |  | 11 | 12–19 | 12–23 | 13–23 |  |  |  |
-| 10 |  |  |  | 11 | 13–20 | 13–31 | 13–31 | 15–31 |  |  |
-| 11 |  |  |  | 11 | 14–20 | 14–33 | 14–47 | 15–47 | 17–47 |  |
-| 12 |  |  |  | 12 | 15–23 | 15–39 | 15–55 | 16–63 | 17–63 | 19–63 |
-| 13 |  |  |  | 13 | 16–23 | 16–40 | 16–63 | 17–90 | 18–95 | 19–95 |
-| 14 |  |  |  | 13 | 17–23 | 17–43 | 17–71 | 18–104 | 19–127 | 20–127 |
-| 15 |  |  |  | 14 | 18–25 | 18–44 | 18–73 | 19–113 | 20–169 | 21–191 |
-| 16 |  |  |  | 15 | 19–25 | 19–47 | 19–80 | 20–127 | 21–186 | 22–255 |
+| 8 |  |  | 7 | 11 | 11–14 | 11–15 |  |  |  |  |
+| 9 |  |  |  | 11 | 12–15 | 12–18 | 13–19 |  |  |  |
+| 10 |  |  |  | 11 | 13–19 | 13–24 | 13–26 | 15–26 |  |  |
+| 11 |  |  |  | 11 | 14–20 | 14–29 | 14–34 | 15–36 | 17–36 |  |
+| 12 |  |  |  | 12 | 15–23 | 15–34 | 15–41 | 16–46 | 17–47 | 19–47 |
+| 13 |  |  |  | 13 | 16–23 | 16–35 | 16–50 | 17–61 | 18–64 | 19–64 |
+| 14 |  |  |  | 13 | 17–23 | 17–40 | 17–59 | 18–72 | 19–83 | 20–85 |
+| 15 |  |  |  | 14 | 18–25 | 18–43 | 18–64 | 19–86 | 20–108 | 21–112 |
+| 16 |  |  |  | 15 | 19–25 | 19–47 | 19–70 | 20–101 | 21–124 | 22–148 |
 
 The table comes from `lake exe bounds --table`. [Beavers.bounds](Beavers/Bounds.lean) proves that the two computed endpoints enclose B for all inputs.
 
@@ -121,4 +121,5 @@ The data in Seven.lean and Eight.lean can be regenerated with `python3 tools/cer
 * [Upper.lean](Beavers/Upper.lean) converts a decision tree to a resolution derivation. [Near.lean](Beavers/Near.lean) shows how to save one or two resolutions when the formula has fewer clauses than assignments. [Matching.lean](Beavers/Matching.lean) and [Prune.lean](Beavers/Prune.lean) save a third resolution when there are at least four fewer clauses than assignments. [FiveEdges.lean](Beavers/FiveEdges.lean) and [Square.lean](Beavers/Square.lean) save four steps when the deficit is at least five.
 * [Small.lean](Beavers/Small.lean) and [Sparse.lean](Beavers/Sparse.lean) prove the clause bound by unit propagation, branching, and eliminating a variable when one polarity occurs in just one distinct clause.
 * [Restriction.lean](Beavers/Restriction.lean) proves $B(n+1,m+k)\ge B(n,m)+k$ for $m>0$ and $0\le k\le2^n$. A new selector chooses between an extremal formula and a minimally unsatisfiable k-clause formula for positive k. Restricting the selector preserves a proof of the first formula and accounts separately for at least k resolutions needed by the second. Iterating this argument lifts the cycle lower bounds to larger budgets.
-* [Incidence.lean](Beavers/Incidence.lean) and [Profile.lean](Beavers/Profile.lean) combine both budgets. If every clause has at least three variables, some pivot occurs in at least $3m/n$ clauses for an input of size m. Otherwise branching on the literals of a shortest clause closes a path in at most two steps. The kernel checks the proposed upper bounds against both cases, using [Residual.lean](Beavers/Residual.lean) to lift proofs from smaller subproblems.
+* [Branch.lean](Beavers/Branch.lean) combines both budgets. If one sign occurs only once, choose the cheaper of elimination and a split. Otherwise each side of a split removes at least two clauses. A binary clause creates a unit on one side. If all clauses have width at least three, [Incidence.lean](Beavers/Incidence.lean) finds a variable occurring at least as often as the average. When every literal occurs exactly twice, each branch leaves another variable with at most one occurrence of one sign.
+* [Profile.lean](Beavers/Profile.lean) checks the upper bounds for the table in the kernel. Run `python3 tools/profile.py` to reproduce its proposed rows. [Residual.lean](Beavers/Residual.lean) lifts proofs from the smaller problems back to the original input.
