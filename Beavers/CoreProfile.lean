@@ -1,3 +1,4 @@
+import Beavers.Number
 import Beavers.CoreStep
 import Beavers.Profile
 
@@ -21,11 +22,16 @@ def row : Nat → Row
               [0,0,1,2,3,5,7,9,11,13,21,25,35,47,61,83,95]
   | 10 => pair [0,0,0,0,0,0,0,0,0,0,0,10,19,35,53,77,107]
               [0,0,1,2,3,5,7,9,11,13,21,25,35,47,61,83,107]
+  | 11 => pair [0,0,0,0,0,0,0,0,0,0,0,0,11,21,39,65,93]
+              [0,0,1,2,3,5,7,9,11,13,21,25,35,47,61,83,107]
+  | 12 => pair [0,0,0,0,0,0,0,0,0,0,0,0,0,12,23,43,75]
+              [0,0,1,2,3,5,7,9,11,13,21,25,35,47,61,83,107]
   | n => ⟨profile n,profile n⟩
 
 def Claim (n m k : Nat) :=
   m ≤ n ∨ (m = n+1 ∧ n ≤ k) ∨ (m = n+2 ∧ 2*n-1 ≤ k) ∨
   (n = 5 ∧ m = 8 ∧ 10 ≤ k) ∨ profile n m ≤ k ∨
+  (m ≤ n+n+1 ∧ deficiencyCost n m ≤ k) ∨
   Check n m k (row (n-1)) (row (n-2))
 
 def Valid (n m : Nat) :=
@@ -37,28 +43,32 @@ instance (n m k) : Decidable (Claim n m k) := by unfold Claim; infer_instance
 instance (n m) : Decidable (Valid n m) := by unfold Valid; infer_instance
 
 set_option maxHeartbeats 12000000 in
-private theorem checked : ∀ n ∈ List.range 11, ∀ m ∈ List.range 17, Valid n m := by decide +kernel
+private theorem checked : ∀ n ∈ List.range (tableVariables+1), ∀ m ∈ List.range (tableClauses+1), Valid n m := by decide +kernel
 
-theorem valid {n m} (hn : n ≤ 10) (hm : m ≤ 16) : Valid n m :=
+theorem valid {n m} (hn : n ≤ tableVariables) (hm : m ≤ tableClauses) : Valid n m :=
   checked n (List.mem_range.mpr (by omega)) m (List.mem_range.mpr (by omega))
 
-theorem monotone {n j m} (hn : n ≤ 10) (hm : m ≤ 16) (hj : j ≤ n) :
+theorem monotone {n j m} (hn : n ≤ tableVariables) (hm : m ≤ tableClauses) (hj : j ≤ n) :
     (row j).budget m ≤ (row n).budget m := by
   induction hj with
   | refl => exact Nat.le_refl _
   | step h ih => exact Nat.le_trans (ih (by omega)) ((valid hn hm).2.2 (by omega))
 
-theorem sound {n m} (hn : n ≤ 10) (hm : m ≤ 16) : Sound (row n) n m := by
+theorem sound {n m} (hn : n ≤ tableVariables) (hm : m ≤ tableClauses) : Sound (row n) n m := by
   induction n using Nat.strongRecOn with
   | ind n ih =>
     have tight (i) (hi : i ≤ m) : CoreCost n i ((row n).exactSize i) := by
       intro F A L s dim len
-      rcases (valid hn (Nat.le_trans hi hm)).1 with t | ⟨a,t⟩ | ⟨a,t⟩ | ⟨rfl,rfl,t⟩ | t | step
+      rcases (valid hn (Nat.le_trans hi hm)).1 with t | ⟨a,t⟩ | ⟨a,t⟩ | ⟨rfl,rfl,t⟩ | t | ⟨limit,t⟩ | step
       · have := s.tarsi; omega
       · exact (s.one (by omega)).mono (by omega)
       · exact (s.two (by omega)).mono (by omega)
       · exact (five_eight_ten s dim len).mono t
       · exact (profile_ok n i s.toProblem (List.Subset.refl _) dim (by omega)).mono t
+      · apply Prove.mono _ t
+        unfold deficiencyCost
+        rw [← dim]
+        exact s.linear (Nat.min_le_right ..) (by omega)
       · have := step.1
         have prev (j) (a : j < n) : Sound (row j) j i := by
           have z := ih j a (by omega)
@@ -70,12 +80,12 @@ theorem sound {n m} (hn : n ≤ 10) (hm : m ≤ 16) : Sound (row n) n m := by
     have gh := List.Subset.trans w sub
     by_cases e : K.length = n
     · exact in_larger ((tight G.length (by omega) s e rfl).mono
-        ((valid hn (by omega : i ≤ 16)).2.1 _ (List.mem_range.mpr (by omega)))) gh
+        ((valid hn (by omega : i ≤ tableClauses)).2.1 _ (List.mem_range.mpr (by omega)))) gh
     have z := ih K.length (by omega) (by omega)
     exact (z.budget i hi s.toProblem gh rfl (by omega)).mono
       (monotone hn (by omega) (by omega))
 
-theorem upper {n m} (hn : n ≤ 10) (hm : m ≤ 16) : CoreCost n m ((row n).exactSize m) :=
+theorem upper {n m} (hn : n ≤ tableVariables) (hm : m ≤ tableClauses) : CoreCost n m ((row n).exactSize m) :=
   (sound hn hm).exactSize m (Nat.le_refl _)
 
 end Beavers.Small.CoreStep

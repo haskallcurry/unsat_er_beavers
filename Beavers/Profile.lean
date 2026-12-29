@@ -3,6 +3,10 @@ import Beavers.SixNineUpper
 
 namespace Beavers.Small
 
+/-- The dimensions checked by the tabulated recurrences and printed by the CLI. -/
+abbrev tableVariables := 12
+abbrev tableClauses := 16
+
 def cubeCost (n m : Nat) :=
   if m+4 < 2^n then 2^n-5 else if m+3 < 2^n then 2^n-4
   else if m+1 < 2^n then 2^n-3 else if m < 2^n then 2^n-2 else 2^n-1
@@ -50,6 +54,8 @@ def row : Nat → List Nat
   | 8 => [0,0,1,2,3,5,7,9,11,13,23,28,37,50,64,81,95]
   | 9 => [0,0,1,2,3,5,7,9,11,13,23,29,38,52,66,88,113]
   | 10 => [0,0,1,2,3,5,7,9,11,13,23,29,38,54,68,91,119]
+  | 11 => [0,0,1,2,3,5,7,9,11,13,23,29,38,54,69,94,123]
+  | 12 => [0,0,1,2,3,5,7,9,11,13,23,29,38,54,69,94,125]
   | _ => []
 
 def profile (n m : Nat) := (row n)[m]?.getD (basic n m)
@@ -60,20 +66,21 @@ def Check (n m : Nat) : Prop :=
 instance (n m) : Decidable (Check n m) := by unfold Check; infer_instance
 
 set_option maxHeartbeats 8000000 in
-theorem checked : ∀ n ∈ List.range 11, ∀ m ∈ List.range 17, Check n m := by decide +kernel
+theorem checked : ∀ n ∈ List.range (tableVariables+1), ∀ m ∈ List.range (tableClauses+1), Check n m := by decide +kernel
 
 theorem profile_ok (n m : Nat) : Solves n m (profile n m) := by
   induction n using Nat.strongRecOn generalizing m with
   | ind n ih =>
     have cert : Check n m := by
-      by_cases h : n < 11 ∧ m < 17
+      by_cases h : n < tableVariables+1 ∧ m < tableClauses+1
       · exact checked n (List.mem_range.mpr h.1) m (List.mem_range.mpr h.2)
       · left
         have nil : (row n)[m]? = none := by
+          unfold tableVariables tableClauses at h
           apply List.getElem?_eq_none
           match n with
-          | 4 | 5 | 6 | 7 | 8 | 9 | 10 => simp [row]; omega
-          | 0 | 1 | 2 | 3 | _+11 => simp [row]
+          | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 => simp [row]; omega
+          | 0 | 1 | 2 | 3 | _+13 => simp [row]
         simp [profile,nil]
     intro F A L H s sub e len
     rcases cert with t | step

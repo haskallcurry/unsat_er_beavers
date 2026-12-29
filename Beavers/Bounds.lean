@@ -75,7 +75,9 @@ def lower (n m : Nat) : Nat :=
 def upper (n m : Nat) :=
   if feasible n m then
     if m = n+1 then n else if m = n+2 then 2*n-1
-    else if n ≤ 10 ∧ m ≤ 16 then (Small.CoreStep.row n).exactSize m else min (deficiencyCost n m) (Budget.upper n m)
+    else if n ≤ Small.tableVariables ∧ m ≤ Small.tableClauses then
+      (Small.CoreStep.row n).exactSize m
+    else min (deficiencyCost n m) (Budget.upper n m)
   else 0
 
 theorem bounds (n m) : lower n m ≤ B n m ∧ B n m ≤ upper n m := by

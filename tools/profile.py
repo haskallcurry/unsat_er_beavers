@@ -4,7 +4,7 @@ The Lean theorem Small.checked verifies the upper bounds independently.
 """
 
 MAX_CLAUSES = 16
-MAX_VARIABLES = 10
+MAX_VARIABLES = 12
 
 CAP = [0, 0, 1, 2, 3]
 while len(CAP) <= MAX_CLAUSES:

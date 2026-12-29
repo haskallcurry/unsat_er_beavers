@@ -4,6 +4,8 @@ import re
 import subprocess
 from tempfile import TemporaryDirectory
 
+from profile import MAX_CLAUSES, MAX_VARIABLES
+
 BOUNDS = Path(".lake/build/bin/bounds")
 
 
@@ -15,12 +17,12 @@ def check_table(readme):
     table = run("--table")
     assert readme.split("| m/n", 1)[1].split("\n\n", 1)[0] == table.removeprefix("| m/n")
     rows = table.splitlines()
-    assert len(rows) == 17
-    assert [s.strip() for s in rows[0][1:-1].split("|")] == ["m/n", *map(str, range(1, 11))]
+    assert len(rows) == MAX_CLAUSES + 1
+    assert [s.strip() for s in rows[0][1:-1].split("|")] == ["m/n", *map(str, range(1, MAX_VARIABLES + 1))]
     exact = shown = 0
     for m, row in enumerate(rows[2:], 2):
         label, *cells = (s.strip() for s in row[1:-1].split("|"))
-        assert label == str(m) and len(cells) == 10
+        assert label == str(m) and len(cells) == MAX_VARIABLES
         for n, cell in enumerate(cells, 1):
             result = run(n, m)
             assert bool(cell) == (n < m <= 2**n), (n, m, cell)
@@ -37,7 +39,8 @@ def check_table(readme):
             else:
                 exact += 1
                 assert result == f"B({n}, {m}) = {lo}"
-    print(f"{shown} feasible cells, {exact} exact, {shown-exact} ranges, {150-shown} blank.")
+    total = (MAX_CLAUSES - 1) * MAX_VARIABLES
+    print(f"{shown} feasible cells, {exact} exact, {shown-exact} ranges, {total-shown} blank.")
 
 
 def check_faces(readme):
