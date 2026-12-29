@@ -18,13 +18,13 @@ Every entry is verified in Lean for **both ER and ordinary resolution**. A singl
 | 7 |  |  | 6 | 8 | 9 | 6 |  |  |  |  |  |  |
 | 8 |  |  | 7 | 11 | 10 | 11 | 7 |  |  |  |  |  |
 | 9 |  |  |  | 11 | 13 | 13 | 13 | 8 |  |  |  |  |
-| 10 |  |  |  | 11 | 15 | 15–20 | 15–18 | 15 | 9 |  |  |  |
-| 11 |  |  |  | 11 | 15–20 | 16–23 | 17–25 | 16–21 | 17 | 10 |  |  |
-| 12 |  |  |  | 12 | 15–23 | 17–27 | 17–32 | 21–32 | 17–29 | 19 | 11 |  |
-| 13 |  |  |  | 13 | 16–23 | 18–32 | 18–41 | 21–44 | 23–37 | 19–33 | 21 | 12 |
-| 14 |  |  |  | 13 | 17–23 | 19–37 | 19–48 | 21–53 | 23–54 | 27–47 | 21–37 | 23 |
-| 15 |  |  |  | 14 | 18–25 | 20–41 | 20–53 | 21–67 | 24–77 | 27–67 | 29–54 | 23–41 |
-| 16 |  |  |  | 15 | 19–25 | 21–47 | 21–61 | 22–83 | 25–89 | 27–92 | 29–81 | 33–67 |
+| 10 |  |  |  | 11 | 15 | 15–20 | 15–17 | 15 | 9 |  |  |  |
+| 11 |  |  |  | 11 | 15–20 | 16–23 | 17–25 | 16–20 | 17 | 10 |  |  |
+| 12 |  |  |  | 12 | 15–23 | 17–27 | 17–32 | 21–31 | 17–29 | 19 | 11 |  |
+| 13 |  |  |  | 13 | 16–23 | 18–32 | 18–41 | 21–43 | 23–36 | 19–33 | 21 | 12 |
+| 14 |  |  |  | 13 | 17–23 | 19–37 | 19–48 | 21–53 | 23–52 | 27–47 | 21–37 | 23 |
+| 15 |  |  |  | 14 | 18–25 | 20–41 | 20–53 | 21–67 | 24–75 | 27–66 | 29–54 | 23–41 |
+| 16 |  |  |  | 15 | 19–25 | 21–47 | 21–61 | 22–83 | 25–87 | 27–89 | 29–81 | 33–67 |
 
 The command `lake exe bounds --table` prints this table. [feasible_iff](Beavers/Number.lean) proves the blank-cell rule. The certificate checks run in the Lean kernel.
 
@@ -274,7 +274,9 @@ The [seven-variable example](Beavers/SevenTen.lean) also needs **at least 15 ER 
 
 [SevenTenSteps.lean](Beavers/SevenTenSteps.lean) checks 16 first moves up to symmetry. The search uses 91 ten-point certificates after five resolutions. For the remaining branches, it uses 66 nine-point, 15 eight-point and four seven-point certificates after six, seven and eight resolutions respectively. [PackedCertificate.lean](Beavers/PackedCertificate.lean) stores each packing with the maximal faces of weight one. [PackedRank.lean](Beavers/PackedRank.lean) reconstructs the weights and checks their inequalities in parallel using bit operations. Run `python3 tools/seven_ten.py` to regenerate the hints.
 
-The upper bound $B(7,10)\le18$ uses [WideSix.lean](Beavers/WideSix.lean). If a split in a formula of minimum width three leaves six clauses, and at most three of them shorten, the branch takes at most six steps. A seven-step branch would need at least four binaries. This argument also applies if some variables disappear in the split.
+The upper bounds $B(7,10)\le17$ and $B(8,11)\le20$ use [OneConflict.lean](Beavers/OneConflict.lean). In a minimal problem with one more clause than variables, two clauses must conflict if their private assignments span their respective faces. To see this, contract a variable occurring only once in each sign. If the two clauses do not already conflict on it, both can be kept and no new active literal appears on either one. Repeat in the smaller problem.
+
+[ThreeSplit.lean](Beavers/ThreeSplit.lean) applies this to a split on the most frequent literal. When one branch has deficiency one and the other deletes two clauses, those two clauses retain their private assignments on the first branch. They therefore conflict. Unless another variable already gives a cheap split, the conflicting variable has a sign occurring at most once in the second branch. This saves one resolution by [HardTwo.lean](Beavers/HardTwo.lean). [SevenTenUpper.lean](Beavers/SevenTenUpper.lean) handles the remaining case where all signs occur twice by finding a binary clause and eliminating one of its variables.
 
 ### Other proof ideas
 
