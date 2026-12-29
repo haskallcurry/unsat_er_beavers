@@ -59,6 +59,7 @@ example : B 5 10 = 15 := B_five_ten
 example : B 5 10 ≤ B 5 11 := B_mono_clauses (by decide) (by decide)
 example (n : Nat) : B n 9 ≤ 13 := B_nine_upper n
 example : 33 ≤ B 12 16 := B_twin_cycle (n := 12) (by decide)
+example : Minimum (TwinCycle.formula 12 6) 33 := TwinCycle.minimum (by decide) (by decide)
 example : B 20 23 ≤ 73 := B_deficiency_three (by decide)
 example : ¬ ∃ F, Eligible 4 17 F := by rw [← feasible_iff]; decide
 example (n : Nat) (h : 3 ≤ n) : B n (2^n - 3) = 2^n - 3 :=
@@ -155,6 +156,8 @@ Split the variables into two groups of sizes $a=\lfloor n/2\rfloor$ and $n-a$. P
 Start with the all-zero assignment. It needs $n$ charges to reach the empty clause. A later assignment at Hamming distance at least $d$ from each earlier one needs at least $d-1$ charges of its own. Until then, each newly falsified clause still has a literal distinguishing it from each earlier assignment. This works even if the distinguishing literals differ for each pair.
 
 Order the four assignments as $00,11,01,10$, with one bit per cycle. The charges total at least $n+(n-1)+2(a-1)$. For two six-variable cycles this gives $B(12,16)\ge33$. See [B_twin_cycle](Beavers/TwinCycle.lean).
+
+The [matching construction](Beavers/TwinProof.lean) proves that the minimum for this particular formula is exactly $2n+2a-3$. In each of the four wide clauses, use $a-1$ resolutions around the shorter cycle to leave just its first variable from that cycle. Resolve the four results in pairs on this variable. The two remaining clauses involve only the larger cycle and take $2(n-a)-1$ more steps. For two groups of six the total is $4\cdot5+2+11=33$.
 
 ### Seven clauses
 

@@ -186,7 +186,7 @@ private theorem side (w : Word) (earlier : List Word) (ne : w ∉ earlier) :
   intro i p
   simp [point,List.mem_range.mp p,a]
 
-theorem lower : 2*n + 2*min k (n-k) - 3 ≤ B n (n+4) := by
+theorem required {r} (refute : Refutes (formula n k) r) : 2*n + 2*min k (n-k) - 3 ≤ r := by
   let a : Word := (false,false)
   let b : Word := (true,true)
   let c : Word := (false,true)
@@ -201,8 +201,11 @@ theorem lower : 2*n + 2*min k (n-k) - 3 ≤ B n (n+4) := by
   have third := side lo hi c [b,a] (by decide)
   have fourth := side lo hi d [c,b,a] (by decide)
   have h := ((((Count.nil.cons first).cons second).cons third).cons fourth).lower
-    ((B_spec n (n+4)).1 _ (eligible lo hi))
+    refute
   omega
+
+theorem lower : 2*n + 2*min k (n-k) - 3 ≤ B n (n+4) :=
+  required lo hi ((B_spec n (n+4)).1 _ (eligible lo hi))
 
 end Beavers.TwinCycle
 

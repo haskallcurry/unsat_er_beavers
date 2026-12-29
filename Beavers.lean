@@ -1,4 +1,5 @@
 import Beavers.Bounds
+import Beavers.TwinProof
 
 /-! Checked examples for exact dimensions. -/
 namespace Beavers
@@ -34,6 +35,10 @@ example : 15 ≤ B 7 10 := (bounds 7 10).1
 example : 15 ≤ B 5 11 := (bounds 5 11).1
 example : B 12 13 = 12 := exact_of_bounds (by decide)
 example : B 12 14 = 23 := exact_of_bounds (by decide)
+example : 23 ≤ B 12 15 := (bounds 12 15).1
+example : B 12 15 ≤ 41 := (bounds 12 15).2
+example : B 12 16 ≤ 67 := (bounds 12 16).2
+example : Minimum (TwinCycle.formula 12 6) 33 := TwinCycle.minimum (by decide) (by decide)
 example : 33 ≤ B 12 16 := B_twin_cycle (n := 12) (by decide)
 example : 33 ≤ B 12 16 := (bounds 12 16).1
 example : 21 ≤ B 6 16 := (bounds 6 16).1
