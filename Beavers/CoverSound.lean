@@ -66,7 +66,7 @@ private theorem tallied {n} {T : List Nat} (valid : ∀ c ∈ T, Valid n c)
     exact Nat.testBit_lt_two_pow (Nat.lt_of_lt_of_le (bound T (0,0) (Nat.two_pow_pos _)
       (Nat.two_pow_pos _) valid) (Nat.pow_le_pow_right (by decide) (by omega)))
 
-private theorem visit_ok {first act todo opts stream n} {P R : Nat → Prop} {Q : Prop}
+theorem visit_ok {first act todo opts stream n} {P R : Nat → Prop} {Q : Prop}
     (has : ∃ i, P i) (sub : ∀ i, P i → R i)
     (all : ∀ i, P i → todo.testBit i)
     (w : ∀ i o s, R i → act i o s ≠ 0 → (∀ j, R j → o.testBit j) → Q)
@@ -241,23 +241,26 @@ theorem exhaustive {L : List Nat} {n opts stream B F A}
       rw [Nat.testBit_and,Bool.and_eq_true]
       exact ⟨rd _ ⟨d,p,q.2,rfl⟩,r.pair h m p (Ne.symm q.1)⟩
 
+theorem initial {L : List Nat} (sub : L ⊆ T) :
+    ∀ c ∈ T, c ∉ L → (g.allowed L).testBit (g.slot c) := by
+  intro c m u
+  induction L with
+  | nil =>
+    change (2^g.size-1 : Nat).testBit (g.slot c) = true
+    rw [Nat.testBit_two_pow_sub_one,decide_eq_true (r.index (h.valid _ m)).1]
+  | cons d L ih =>
+    simp only [List.mem_cons,not_or] at u
+    obtain ⟨ne,w⟩ := u
+    obtain ⟨p,q⟩ := List.cons_subset.mp sub
+    change (g.allowed L &&& g.allowedWith (g.slot d)).testBit _ = true
+    rw [Nat.testBit_and,Bool.and_eq_true]
+    exact ⟨ih q w,r.pair h p m (Ne.symm ne)⟩
+
 theorem solve {L : List Nat} {stream B F A n} (sup : ∀ c ∈ T, Supplied g.d B F A c)
     (len : L.length + n + 1 = T.length) (sub : L ⊆ T) (nd : L.Nodup)
     (ok : g.check n L stream) : Prove F A cost := by
   apply r.exhaustive h (opts := g.allowed L) (stream := stream) sup len sub nd
-  · intro c m u
-    clear len nd ok
-    induction L with
-    | nil =>
-      change (2^g.size-1 : Nat).testBit (g.slot c) = true
-      rw [Nat.testBit_two_pow_sub_one,decide_eq_true (r.index (h.valid _ m)).1]
-    | cons d L ih =>
-      simp only [List.mem_cons,not_or] at u
-      obtain ⟨ne,w⟩ := u
-      obtain ⟨p,q⟩ := List.cons_subset.mp sub
-      change (g.allowed L &&& g.allowedWith (g.slot d)).testBit _ = true
-      rw [Nat.testBit_and,Bool.and_eq_true]
-      exact ⟨ih q w,r.pair h p m (Ne.symm ne)⟩
+  · exact r.initial h sub
   · exact (eq_of_beq ok) ▸ (by decide : (1 : Nat) ≠ 0)
 
 end Verified

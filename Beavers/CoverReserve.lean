@@ -1,10 +1,10 @@
-import Beavers.CoverSixQuery
+import Beavers.CoverDemand
 
 /-! Soundness of the arithmetic on candidate masks. Count slots of
 the target formula that have not yet been selected. Disjoint masks
 have additive counts. With room for at most one more clause, taking
 the intersection of its possible slots preserves a positive count. -/
-namespace Beavers.Small.Cover.Six
+namespace Beavers.Small.Cover.Query
 
 def number (R : List Nat) (mask : Nat) := (R.filter mask.testBit).length
 
@@ -32,11 +32,11 @@ private theorem union_sum (x y : Nat) (R) :
     by_cases b : x.testBit i <;> by_cases c : y.testBit i <;>
       simp [number,Nat.testBit_or,Nat.testBit_and,b,c] at ih ⊢ <;> omega
 
-variable {row : Nat → Nat × Nat} {R : List Nat}
+variable {width : Nat} {row : Nat → Nat × Nat} {R : List Nat}
   (ok : ∀ j, (row j).2 ≤ number R (row j).1)
 include ok
 
-private theorem reserve_ok {n s p} (pass : reserve row s n = some p) :
+private theorem reserve_ok {n s p} (pass : reserve width row s n = some p) :
     p.2 ≤ number R p.1 := by
   induction n generalizing p s with
   | zero =>
@@ -46,7 +46,7 @@ private theorem reserve_ok {n s p} (pass : reserve row s n = some p) :
     rw [reserve] at pass
     split at pass
     · contradiction
-    cases h : reserve row (s >>> 7) n
+    cases h : reserve width row (s >>> width) n
     · simp [h] at pass
     rename_i r
     simp only [h,bind,Option.bind] at pass
@@ -59,7 +59,7 @@ private theorem reserve_ok {n s p} (pass : reserve row s n = some p) :
       exact Nat.add_le_add (ok _) u
     contradiction
 
-private theorem common_ok {n s g p} (pass : common row g s n = some p)
+private theorem common_ok {n s g p} (pass : common width row g s n = some p)
     (room : n ≠ 0 → R.length ≤ number R g + 1) :
     0 < number R p ∧ Apart p g := by
   have pos (j) (t : ¬ ((row j).2 == 0 || (row j).1 &&& g != 0) = true) :
@@ -79,7 +79,7 @@ private theorem common_ok {n s g p} (pass : common row g s n = some p)
     split at pass
     · contradiction
     rename_i t
-    cases h : common row g (s >>> 7) n
+    cases h : common width row g (s >>> width) n
     · simp [h] at pass
     rename_i u
     simp only [h,bind,Option.bind] at pass
@@ -88,7 +88,7 @@ private theorem common_ok {n s g p} (pass : common row g s n = some p)
     obtain ⟨a,b⟩ := pos _ t
     have cap := room (by omega)
     obtain ⟨c,d⟩ := ih h (fun _ => cap)
-    let x := (row (s &&& 127)).1
+    let x := (row (s &&& (2^width-1))).1
     have dis : Apart (x ||| u) g := by
       intro i m
       rw [Nat.testBit_or,Bool.or_eq_true] at m
@@ -99,8 +99,8 @@ private theorem common_ok {n s g p} (pass : common row g s n = some p)
     exact ⟨by unfold x at *; omega,fun i m => d i (Bool.and_eq_true_iff.mp
       (by rw [← Nat.testBit_and]; exact m)).2⟩
 
-theorem request_ok {s k a b} (pass : (request row s k a b).2 ≠ 0) (len : R.length ≤ k) :
-    0 < number R (request row s k a b).1 := by
+theorem request_ok {s k a b} (pass : (request width row s k a b).2 ≠ 0) (len : R.length ≤ k) :
+    0 < number R (request width row s k a b).1 := by
   unfold request at *
   split at pass
   · contradiction
@@ -117,4 +117,4 @@ theorem request_ok {s k a b} (pass : (request row s k a b).2 ≠ 0) (len : R.len
   simp only [show (b != 0 && decide (r.2+1 < k)) = false from
     Bool.eq_false_iff.mpr (by simpa using t),Bool.false_eq_true,↓reduceIte,p.1]
 
-end Beavers.Small.Cover.Six
+end Beavers.Small.Cover.Query

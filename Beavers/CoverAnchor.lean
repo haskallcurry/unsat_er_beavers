@@ -84,6 +84,12 @@ structure Certificate (t n cost : Nat) (g : Grid) (roots : List (List Nat)) : Pr
 private theorem label_pos (n : Nat) (B : Nat → Lit) (i : Nat) : label n B (n+i) = B i := by
   simp [label,Nat.not_lt_of_ge (Nat.le_add_right n i)]
 
+/-- The selected faces suffice for the upper bound in any input
+containing them, in any signed coordinate system. -/
+def Handles (d m cost : Nat) (R : List Nat) : Prop :=
+  ∀ {F A L B}, Input F A L → Basis d B L → F.length = m →
+    R ⊆ F.map (encode d B) → Prove F A cost
+
 namespace Input
 variable {F A L B t n cost g roots} (h : Input F A L) (b : Basis (t+2) B L)
 include h b
@@ -130,28 +136,25 @@ private theorem anchored {C : Clause} {l k} (p : C l) (q : C k)
     · exact (enc (by omega)).mpr (by rw [f]; exact q)
     · exact (enc (by omega)).mpr (by rw [e]; exact p)
 
-theorem normalized (cert : Certificate t n cost g roots) (len : F.length = n+4)
+theorem normalized (reps : Representatives t roots)
+    (all : ∀ R ∈ roots, Handles (t+2) (n+4) cost R) (len : F.length = n+4)
     {C D E : Clause} (c : C ∈ F) (d : D ∈ F) (e : E ∈ F)
     (x : encode (t+2) B C = anchor t) (y : Left t (encode (t+2) B D))
     (z : Right t (encode (t+2) B E)) : Prove F A cost := by
-  obtain ⟨r,a,m⟩ := cert.representative y z
+  obtain ⟨r,a,m⟩ := reps y z
   have s := Change.basis a b
-  obtain ⟨stream,ok⟩ := cert.checked _ m
-  have info := cert.info _ m
-  have target := h.target s
-  have available := fun j u => h.supplied s (c := j) u
-  rw [← cert.dim] at target available
-  apply cert.verified.solve target available (by rw [info.1,List.length_map,len]; omega) _ info.2 ok
+  apply all _ m h s len
   have mem (X) (p : X ∈ F) :
       r.trans (t+2) (encode (t+2) B X) ∈ F.map (encode (t+2) (r.act B)) := by
     rw [← Change.apply_code a]
     exact List.mem_map_of_mem p
   unfold Root
-  rw [← x,cert.dim]
+  rw [← x]
   split <;> simp [List.cons_subset,mem _ c,mem _ d,mem _ e]
 
 omit b in
-theorem binary {C} (cert : Certificate t n cost g roots) (len : F.length = n+4)
+theorem binary_of_roots {C} (reps : Representatives t roots)
+    (all : ∀ R ∈ roots, Handles (t+2) (n+4) cost R) (len : F.length = n+4)
     (room : clauseCost (n+2) + 2 ≤ cost)
     (dim : L.length = t+2) (c : C ∈ F) (w : (vars C L).length ≤ 2) :
     Prove F A cost := by
@@ -184,13 +187,28 @@ theorem binary {C} (cert : Certificate t n cost g roots) (len : F.length = n+4)
     simp [label] at a'
     rw [j,f] at a'
     exact pair b e sub.swap a'
-  apply h.normalized z cert len c d e (h.anchored z p q sub j f)
+  apply h.normalized z reps all len c d e (h.anchored z p q sub j f)
   · refine ⟨h.valid z d,(enc (by omega)).mpr ?_,(enc (by omega)).mpr ?_,left⟩
     · rwa [label_pos,j]
     · simpa [label,f] using r
   · refine ⟨h.valid z e,(enc (by omega)).mpr ?_,(enc (by omega)).mpr ?_,right⟩
     · rwa [label_pos,f]
     · simpa [label,j] using s
+
+omit b in
+theorem binary {C} (cert : Certificate t n cost g roots) (len : F.length = n+4)
+    (room : clauseCost (n+2) + 2 ≤ cost)
+    (dim : L.length = t+2) (c : C ∈ F) (w : (vars C L).length ≤ 2) :
+    Prove F A cost := by
+  apply h.binary_of_roots cert.representative _ len room dim c w
+  intro R m G D K B input basis length sub
+  obtain ⟨stream,ok⟩ := cert.checked _ m
+  have info := cert.info _ m
+  have target := input.target basis
+  have available := fun j u => input.supplied basis (c := j) u
+  rw [← cert.dim] at target available sub
+  exact cert.verified.solve target available (by rw [info.1,List.length_map,length]; omega)
+    sub info.2 ok
 
 end Input
 end Beavers.Small.Cover

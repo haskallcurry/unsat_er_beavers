@@ -71,9 +71,9 @@ theorem injective (a : r.Good n) {x y : Nat} (u : x < 2^(n+n)) (v : y < 2^(n+n))
 /-- A change fixing the two leading signs takes a possible right
 companion to another one. It preserves non-tautology, and injectivity
 rules out collapsing a proper companion to the bare pair. -/
-theorem right {y} (a : r.Good 6) (u : Right 4 y) (fix : r.trans 6 (rightPair 4) = rightPair 4) :
-    Right 4 (r.trans 6 y) := by
-  have keep (i : Nat) (m : (rightPair 4).testBit i) : (r.trans 6 y).testBit i := by
+theorem right {y t} (a : r.Good (t+2)) (u : Right t y) (fix : r.trans (t+2) (rightPair t) = rightPair t) :
+    Right t (r.trans (t+2) y) := by
+  have keep (i : Nat) (m : (rightPair t).testBit i) : (r.trans (t+2) y).testBit i := by
     rw [← fix,trans,bits_at,Bool.and_eq_true] at m
     rw [trans,bits_at,Bool.and_eq_true]
     refine ⟨m.1,?_⟩
@@ -82,9 +82,9 @@ theorem right {y} (a : r.Good 6) (u : Right 4 y) (fix : r.trans 6 (rightPair 4) 
     rcases d with d | d
     · rw [← d]; exact u.2.2.1
     · rw [← d]; exact u.2.1
-  have x := keep 5 (by decide)
-  have z := keep 10 (by decide)
-  have neq (i) : r.trans 6 y ≠ 2^i := by
+  have x := keep (t+1) (by simp [rightPair,Nat.testBit_or,Nat.testBit_two_pow])
+  have z := keep (t+2+t) (by simp [rightPair,Nat.testBit_or,Nat.testBit_two_pow])
+  have neq (i) : r.trans (t+2) y ≠ 2^i := by
     intro w
     rw [w,Nat.testBit_two_pow] at x z
     have := of_decide_eq_true x
@@ -98,6 +98,7 @@ theorem right {y} (a : r.Good 6) (u : Right 4 y) (fix : r.trans 6 (rightPair 4) 
     have h := (u.1.2.2 _ (List.mem_range.mpr (a.1 _ m).1)).1
     cases e : r.neg j <;> simp <;> grind
   · intro e
-    exact u.2.2.2 (injective a u.1.1 (by decide) (e.trans fix.symm))
+    exact u.2.2.2 (injective a u.1.1 (by
+      rw [← fix]; exact bits_bound _ _) (e.trans fix.symm))
 
 end Beavers.Small.Cover.Change

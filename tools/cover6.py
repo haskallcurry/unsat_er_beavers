@@ -3,83 +3,23 @@ from functools import cache
 from pathlib import Path
 import sys
 
+from coverlib import Cube, chunks, indices, pack, roots
+
 DIM = 6
 N = 1 << DIM
-VERTICES = range(N)
 AXES = range(DIM)
-ALL_VERTICES = (1 << N) - 1
-HALVES = [sum(1 << v for v in VERTICES if (v >> i) & 1) for i in AXES]
-
-
-def face(c):
-    points = ALL_VERTICES
-    for i, half in enumerate(HALVES):
-        if c >> i & 1:
-            points &= half
-        if c >> (DIM+i) & 1:
-            points &= ~half
-    return points
+cube = Cube(DIM)
+ALL_VERTICES, HALVES = cube.vertices, cube.halves
+CODES, SLOT, FACES = cube.codes, cube.slot, cube.faces
+SIZE = len(CODES)
+ALL = (1 << SIZE)-1
+ALLOW, THROUGH, LITERALS = cube.allow, cube.through, cube.literals
+ROWS = THROUGH + LITERALS + LITERALS
 
 
 def hull(mask):
     return sum(1 << i if mask & h == mask else N << i if mask & h == 0 else 0
                for i, h in enumerate(HALVES))
-
-
-def word(pattern):
-    return sum(1 << (i + DIM*(b == "0")) for i, b in enumerate(reversed(pattern)) if b != "*")
-
-
-def compatible(x, y):
-    # Disjoint faces, or both faces retain private points spanning
-    # every free coordinate when the other face is removed.
-    return (x & ((y >> DIM) | ((y % N) << DIM)) or
-            ((x & ~y).bit_count() >= 2 and (y & ~x).bit_count() >= 2))
-
-
-def indices(mask):
-    while mask:
-        bit = mask & -mask
-        yield bit.bit_length() - 1
-        mask ^= bit
-
-
-CODES = sorted((x for x in range(N*N) if not x & (x >> DIM) and x.bit_count() >= 2),
-               key=int.bit_count)
-SIZE = len(CODES)
-ALL = (1 << SIZE)-1
-SLOT = {x: i for i, x in enumerate(CODES)}
-FACES = [face(c) for c in CODES]
-ALLOW = [sum(1 << i for i, y in enumerate(CODES) if compatible(x, y)) for x in CODES]
-THROUGH = [sum(1 << i for i, m in enumerate(FACES) if m >> v & 1) for v in VERTICES]
-LITERALS = [sum(1 << i for i, c in enumerate(CODES) if c >> j & 1) for j in range(2*DIM)]
-ROWS = THROUGH + LITERALS + LITERALS
-
-
-def roots():
-    """A binary and two companions up to permutations and sign changes."""
-    n = DIM-2
-    for r in range(1, n+1):
-        for x in range(r+1):
-            for y in range(r+1-x):
-                for z in range(n-r+1):
-                    if 1 <= x+y+z <= r:
-                        yield [word("00" + "*"*n), word("01" + "0"*r + "*"*(n-r)),
-                               word("10" + "0"*x + "1"*y + "*"*(r-x-y) + "0"*z + "*"*(n-r-z))]
-
-
-def chunks(value):
-    """Balanced tree of small hexadecimal numerals."""
-    if value.bit_length() <= 1024:
-        return hex(value)
-    size = ((value.bit_length() + 2047) // 2048) * 1024
-    low = chunks(value % (1 << size))
-    high = chunks(value >> size)
-    return f"combine {size} ({low}) (\n  {high})"
-
-
-def pack(values, bits):
-    return chunks(sum(x << (i*bits) for i, x in enumerate(values)))
 
 
 HEADER = """\
@@ -102,7 +42,7 @@ def data():
     text = HEADER + "def combine (n x y : Nat) := x + (y <<< n)\n\n"
     text += "".join(f"def {name} : Nat :=\n  {pack(values, width)}\n\n"
                     for name, values, width in tables)
-    text += "def roots : List (List Nat) :=\n  [" + ",\n   ".join(map(str, roots())) + "]\n"
+    text += "def roots : List (List Nat) :=\n  [" + ",\n   ".join(map(str, roots(DIM))) + "]\n"
     Path("Beavers/CoverSixData.lean").write_text(text + END)
 
 
@@ -258,14 +198,14 @@ def hints(root):
 def cases():
     text = "import Beavers.CoverSixQuery\n\n" + HEADER
     text += "set_option maxHeartbeats 200000000\nset_option maxRecDepth 32000\n\n"
-    for i, root in enumerate(roots()):
+    for i, root in enumerate(roots(DIM)):
         stream = hints(root)
         print(f"Case {i:2}, {stream.bit_length():7} bits", flush=True)
         text += (f"private theorem case{i} : ∃ stream, grid.check 5 {root} stream :=\n"
                  f"  ⟨{chunks(stream)}, by decide +kernel⟩\n\n")
     text += "theorem checked (L) (m : L ∈ roots) : ∃ stream, grid.check 5 L stream := by\n"
-    text += "  simp [roots] at m\n  rcases m with " + " | ".join("rfl" for _ in roots()) + "\n"
-    text += "".join(f"  · exact case{i}\n" for i, _ in enumerate(roots()))
+    text += "  simp [roots] at m\n  rcases m with " + " | ".join("rfl" for _ in roots(DIM)) + "\n"
+    text += "".join(f"  · exact case{i}\n" for i, _ in enumerate(roots(DIM)))
     Path("Beavers/CoverSixCases.lean").write_text(text + END)
 
 

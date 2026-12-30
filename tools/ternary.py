@@ -2,7 +2,7 @@
 from pathlib import Path
 
 from cover import ALLOW, CODES, FACES, FULL, SLOT, THROUGH, VERTICES, cheap, hull, word
-from cover6 import chunks
+from coverlib import chunks
 
 FIRST = word("000**")
 TERNARY = sum(1 << i for i, c in enumerate(CODES) if c.bit_count() == 3)

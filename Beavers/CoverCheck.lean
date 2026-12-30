@@ -104,7 +104,7 @@ def search (g : Grid) (L : List Nat) (live opts stream : Nat) : Nat → Nat
     if a.2 == 0 then 0 else
     visit g.first (fun i a b =>
       search g (g.code i :: L) (live &&& (cubeMask g.d ^^^ g.face i)) (a &&& g.allowedWith i) b n)
-      a.1 opts a.2 64
+      a.1 opts a.2 128
 
 def uncovered (g : Grid) (L : List Nat) :=
   L.foldr (fun c m => m &&& (cubeMask g.d ^^^ g.face (g.slot c))) (cubeMask g.d)
