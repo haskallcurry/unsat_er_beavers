@@ -44,6 +44,13 @@ For ten clauses, [Resolution.short_ten_iff](Beavers/Resolution.lean) covers all 
 
 The extra step permits a single shared line. If it contains no $\neg z$, derive its expansion once and reuse it. Otherwise [SharedGate.lean](Beavers/SharedGate.lean) shows how to derive the line twice, while [GateSplit.lean](Beavers/GateSplit.lean) shows how to run the rest of the proof twice. The latter first sets $z$ to false to derive the defining disjunction, expands the shared line once, and sets $z$ to true to finish. For $m\le10$ the cheaper construction fits in $m+4$ steps.
 
+For arbitrary sizes, [Eliminate.all](Beavers/GateElimination.lean) converts a proof with $r$ resolutions and $e$ signed introductions into an ordinary refutation with at most $r(3/2)^e$ resolutions. It removes the last gate $z = x \lor y$ in whichever of two ways costs less.
+
+* Substituting for $z$ splits a clause $C \lor \neg z$ into $C \lor \neg x$ and $C \lor \neg y$. A resolution using a parent with $\neg z$ can cost two steps. Every other resolution costs at most one.
+* Set $z$ to false and carry $x \lor y$ through the proof. This derives the disjunction, which can then be used in a second pass with $z$ true. A resolution with a parent containing $\neg z$ is skipped on the first pass.
+
+Each original resolution therefore costs at most three steps across the two constructions together. Taking the cheaper one costs at most $3/2$ times the original number of resolutions.
+
 ### Related work
 
 Tomáš Peitl and Stefan Szeider study ordinary resolution in [Finding the Hardest Formulas for Resolution](https://ac.tuwien.ac.at/files/tr/ac-tr-20-008.pdf) (CP 2020, TU Wien AC-TR-20-008). Their Table 2 uses exact dimensions and counts the input clauses. For a minimally unsatisfiable formula, subtract $m$ from their proof length to count the resolution steps. Here inputs are free and ER proofs can introduce variables. Their results guide the search for examples. All numerical bounds above come from proofs in this repository.
