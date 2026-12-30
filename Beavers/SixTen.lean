@@ -1,4 +1,4 @@
-import Beavers.BlockCertificate
+import Beavers.TripleCertificate
 import Beavers.SixTenOrdinary
 
 /-! Example mu_6_10_5307 from Peitl and Szeider's SMU catalogue
@@ -16,8 +16,16 @@ private def blocks : Blocks :=
   [[4,12,20,24,28,36,40,44,56,60], [1,2,3,18,19,33,35,49,50,51],
     a, b, p, q, [9,10,11], [53,54,55], [21,25,29], [38,42,46]]
 
-private theorem checked : Blocks.Check 6 inputs blocks [p,q] a b := by decide +kernel
+/-- The gate can separate one of the two alternative pairs of blocks
+only when it uses exactly the two coordinates excluded in that check.
+The other pair survives. -/
+theorem obstruction : TwoObstruction formula := by
+  apply Blocks.two_obstruction (P := blocks) (X := [p,q]) (Y := [a,b])
+    (Z := [[1,2,3,18,19,33,35,49,50,51], [21,25,29]])
+    (Z' := [[4,12,20,24,28,36,40,44,56,60], [9,10,11]])
+    (p := (2,3)) (q := (0,1)) instance_ok
+  all_goals decide +kernel
 
-theorem lower : 15 ≤ B 6 10 := Blocks.lower instance_ok ordinary checked
+theorem lower : 16 ≤ B 6 10 := Blocks.lower_of_two instance_ok ordinary obstruction
 
 end Beavers.Certificate.SixTen

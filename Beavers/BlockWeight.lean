@@ -34,7 +34,7 @@ structure Family (v : Nat → Assignment) (P Q : Blocks) : Prop where
 
 variable {v : Nat → Assignment} {P Q : Blocks} {q : Nat → Prop}
 
-private theorem meet (P : Blocks) {f g h : Block → Prop}
+theorem meet (P : Blocks) {f g h : Block → Prop}
     (le : ∀ B ∈ P, h B → f B ∨ g B) :
     count P h + (if ∃ B ∈ P, f B ∧ g B then 1 else 0) ≤ count P f + count P g := by
   induction P with

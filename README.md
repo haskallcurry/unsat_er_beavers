@@ -18,13 +18,13 @@ Every entry is verified in Lean for **both ER and ordinary resolution**. A singl
 | 7 |  |  | 6 | 8 | 9 | 6 |  |  |  |  |  |  |
 | 8 |  |  | 7 | 11 | 10 | 11 | 7 |  |  |  |  |  |
 | 9 |  |  |  | 11 | 13 | 13 | 13 | 8 |  |  |  |  |
-| 10 |  |  |  | 11 | 15 | 15–20 | 15 | 15 | 9 |  |  |  |
+| 10 |  |  |  | 11 | 15 | 16–20 | 15 | 15 | 9 |  |  |  |
 | 11 |  |  |  | 11 | 15–20 | 16–23 | 17–25 | 16–20 | 17 | 10 |  |  |
-| 12 |  |  |  | 12 | 15–23 | 17–27 | 17–32 | 21–29 | 17–29 | 19 | 11 |  |
-| 13 |  |  |  | 13 | 16–23 | 18–32 | 18–41 | 21–41 | 23–36 | 19–33 | 21 | 12 |
-| 14 |  |  |  | 13 | 17–23 | 19–37 | 19–48 | 21–53 | 23–50 | 27–47 | 21–37 | 23 |
-| 15 |  |  |  | 14 | 18–25 | 20–41 | 20–53 | 21–67 | 24–71 | 27–66 | 29–54 | 23–41 |
-| 16 |  |  |  | 15 | 19–25 | 21–47 | 21–61 | 22–83 | 25–86 | 27–87 | 29–81 | 33–67 |
+| 12 |  |  |  | 12 | 15–23 | 17–27 | 18–32 | 21–29 | 17–29 | 19 | 11 |  |
+| 13 |  |  |  | 13 | 16–23 | 18–32 | 19–41 | 21–41 | 23–36 | 19–33 | 21 | 12 |
+| 14 |  |  |  | 13 | 17–23 | 19–37 | 20–48 | 21–53 | 23–50 | 27–47 | 21–37 | 23 |
+| 15 |  |  |  | 14 | 18–25 | 20–41 | 21–53 | 21–67 | 24–71 | 27–66 | 29–54 | 23–41 |
+| 16 |  |  |  | 15 | 19–25 | 21–47 | 22–61 | 22–83 | 25–86 | 27–87 | 29–81 | 33–67 |
 
 The command `lake exe bounds --table` prints this table. [feasible_iff](Beavers/Number.lean) proves the blank-cell rule. The certificate checks run in the Lean kernel.
 
@@ -72,6 +72,7 @@ example : B 5 8 = 10 := B_five_eight
 example : B 5 9 = 13 := B_five_nine
 example : B 6 9 = 13 := B_six_nine
 example : B 5 10 = 15 := B_five_ten
+example : 16 ≤ B 6 10 := (bounds 6 10).1
 example : B 7 10 = 15 := B_seven_ten
 example : Resolution.B 7 10 = 15 := Resolution.exact_of_bounds (by decide)
 example : Resolution.B 5 10 = 15 := Resolution.exact_of_bounds (by decide)
@@ -260,16 +261,20 @@ The matching [upper bound](Beavers/FiveTenUpper.lean) starts with a saturated fo
 
 Once every clause has width at least three, each variable can occur at most six times in a counterexample. Counting occurrences gives $3\cdot10 \le 6\cdot5$ with equality, so every clause has width three. [CoverTernaryProof.lean](Beavers/CoverTernaryProof.lean) normalizes one clause to `000**` and verifies the remaining search. Lean checks all 131 resulting tree certificates. Run `python3 tools/ternary.py` to regenerate the hints.
 
-The [six-variable example](Beavers/SixTen.lean) also needs **at least 15 ER steps**. It is `mu_6_10_5307.cnf` in [Peitl and Szeider’s catalogue](https://doi.org/10.5281/zenodo.3951546). In order $x_5,\ldots,x_0$, the excluded faces are
+The [six-variable example](Beavers/SixTen.lean) needs **at least 16 ER steps**. It is `mu_6_10_5307.cnf` in [Peitl and Szeider’s catalogue](https://doi.org/10.5281/zenodo.3951546). In order $x_5,\ldots,x_0$, the excluded faces are
 
 ```text
 ****00   *0*1*1   0**11*   0010**   01**01
 **00**   *11*1*   1*1**1   1101**   10**10
 ```
 
-[Orbits.lean](Beavers/Orbits.lean) verifies that six choices cover the first resolution up to symmetry. After five resolutions, one of 40 combinations of a packing and a weight table rules out a proof with fewer than ten further steps. [BlockCertificate.lean](Beavers/BlockCertificate.lean) checks the gate argument for both examples. Run `python3 tools/six_ten.py` to regenerate the six-variable hints.
+[Orbits.lean](Beavers/Orbits.lean) reduces the first resolution to six choices. [SixTenChecks.lean](Beavers/SixTenChecks.lean) checks 12,618,170 six-step prefixes. A collection of 112 ten-point certificates covers all but 24 of them. For the remaining branches, the checker uses 66 nine-point and nine eight-point certificates after seven and eight steps respectively. Run `python3 tools/six_ten.py` to regenerate the hints.
 
-The [seven-variable example](Beavers/SevenTen.lean) also needs **at least 15 ER steps**. It is `rsmu/rsmu_7_10/mu_101.cnf` in the same catalogue. In order $x_6,\ldots,x_0$, the excluded faces are
+At cost 15, one indispensable gate leaves at most 14 resolutions for 13 distinct inputs. The trace can merge two pairs of requests. [TwoMerges.lean](Beavers/TwoMerges.lean) charges each shared line once and then makes it free. If an earlier gate also occurs, at most one of its clauses can be used. Setting its fresh literal to true satisfies that clause.
+
+[ThreeBlocks.lean](Beavers/ThreeBlocks.lean) starts with three pairs of private assignment blocks. A shared clause that splits a block incurs an extra charge. Otherwise it can touch at most one of the pairs without covering an entire pair and earning the extra charge there. Two shared lines leave at least one pair for the empty clause, which also earns the extra charge. The [certificate](Beavers/TripleCertificate.lean) checks two choices of the third pair, so every possible gate is covered.
+
+The [seven-variable example](Beavers/SevenTen.lean) needs **at least 15 ER steps**. It is `rsmu/rsmu_7_10/mu_101.cnf` in the same catalogue. In order $x_6,\ldots,x_0$, the excluded faces are
 
 ```text
 *****00   ****0*1   **00*1*   00*1***   *11*1**

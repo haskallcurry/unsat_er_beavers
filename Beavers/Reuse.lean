@@ -1,9 +1,9 @@
 import Beavers.Overhead
 
-/-! Trace a resolution DAG backwards from its requested lines. If r
-resolutions use r distinct inputs for one output, the trace can merge
-at most one pair of requests. At that one merge, pay for the reused
-clause once and use a second weight making the clause free thereafter. -/
+/-! Trace a resolution DAG backwards from its requested lines. Every
+step increases the number of requests by one at most. Every merge
+of duplicate requests spends a unit of the difference between this
+bound and the number of distinct inputs actually used. -/
 namespace Beavers.Reuse
 open Classical
 
@@ -35,12 +35,66 @@ def PaidShares (L S : CNF) : Prop :=
   ∃ R, ∀ w v, Subadditive w → Subadditive v →
     w R + total v L ≤ total (fun C => max (w C) (v C)) S + 2 * v R
 
+/-- A trace with at most k merges. Each merge can be charged with
+a new subadditive weight. The intermediate lists need not be distinct. -/
+inductive Layers : CNF → CNF → Nat → Prop
+  | transfer {L S k} : Transfers L S → Layers L S k
+  | share {L M S k} : PaidShares L M → Layers M S k → Layers L S (k+1)
+
 structure Trace (L S : CNF) (r : Nat) : Prop where
   bound : S.length ≤ L.length + r
-  tight : S.length = L.length + r → Transfers L S
-  paid : L.length + r ≤ S.length + 1 → Transfers L S ∨ PaidShares L S
+  layers : Layers L S (L.length + r - S.length)
 
 variable {L S M : CNF} {r t : Nat}
+
+theorem Layers.zero (a : Layers L S 0) : Transfers L S := by
+  cases a with | transfer h => exact h
+
+theorem Layers.more (a : Layers L S r) (le : r ≤ t) : Layers L S t := by
+  induction a generalizing t with
+  | transfer h => exact .transfer h
+  | share h _ ih =>
+    cases t with
+    | zero => omega
+    | succ t => exact .share h (ih (by omega))
+
+theorem Layers.pre (x : Transfers L M) (b : Layers M S t) : Layers L S t := by
+  cases b with
+  | transfer y => exact .transfer (fun w h => Nat.le_trans (x w h) (y w h))
+  | share y z =>
+    obtain ⟨R,f⟩ := y
+    exact .share ⟨R,fun w v h g => Nat.le_trans (Nat.add_le_add_left (x v g) _) (f w v h g)⟩ z
+
+theorem Layers.trans (a : Layers L M r) (b : Layers M S t) : Layers L S (r+t) := by
+  induction a with
+  | transfer h => exact (b.pre h).more (by omega)
+  | share x _ ih => rw [Nat.succ_add]; exact .share x (ih b)
+
+theorem Layers.cons (a : Layers L S r) (C : Clause) : Layers (C :: L) (C :: S) r := by
+  induction a with
+  | transfer x =>
+    apply Layers.transfer
+    intro w h
+    simpa using Nat.add_le_add_left (x w h) (w C)
+  | share x _ ih =>
+    obtain ⟨R,y⟩ := x
+    refine .share ⟨R,?_⟩ ih
+    intro w v h g
+    have := y w v h g
+    simp only [cons_total]
+    omega
+
+theorem Trace.tight (a : Trace L S r) (e : S.length = L.length+r) : Transfers L S := by
+  exact (a.layers.more (t := 0) (by omega)).zero
+
+theorem Trace.paid (a : Trace L S r) (le : L.length+r ≤ S.length+1) :
+    Transfers L S ∨ PaidShares L S := by
+  cases a.layers.more (t := 1) (by omega) with
+  | transfer h => exact .inl h
+  | share x y =>
+    obtain ⟨R,f⟩ := x
+    exact .inr ⟨R,fun w v h g => Nat.le_trans (f w v h g)
+      (Nat.add_le_add_right (y.zero _ (max_sub h g)) _)⟩
 
 theorem total_sub (w : Clause → Nat) {T} (nd : S.Nodup) (sub : S ⊆ T) :
     total w S ≤ total w T := by
@@ -67,42 +121,18 @@ theorem Trace.near (a : Trace L S r) (le : L.length + r ≤ S.length + 1) :
 theorem Trace.trans (a : Trace L M r) (b : Trace M S t) : Trace L S (r+t) := by
   have := a.bound
   have := b.bound
-  have both (x : Transfers L M) (y : Transfers M S) : Transfers L S :=
-    fun w h => Nat.le_trans (x w h) (y w h)
-  refine ⟨by omega,fun e => both (a.tight (by omega)) (b.tight (by omega)),?_⟩
-  intro few
-  by_cases eq : M.length = L.length + r
-  · have x := a.tight eq
-    rcases b.paid (by omega) with y | ⟨R,y⟩
-    · exact Or.inl (both x y)
-    refine Or.inr ⟨R,fun w v h g => ?_⟩
-    exact Nat.le_trans (Nat.add_le_add_left (x v g) _) (y w v h g)
-  have y := b.tight (by omega)
-  rcases a.paid (by omega) with x | ⟨R,x⟩
-  · exact Or.inl (both x y)
-  exact Or.inr ⟨R,fun w v h g => Nat.le_trans (x w v h g) (Nat.add_le_add_right (y _ (max_sub h g)) _)⟩
+  exact ⟨by omega,(a.layers.trans b.layers).more (by omega)⟩
 
 private theorem Trace.single (b : S.length ≤ L.length+r) (a : Transfers L S) :
-    Trace L S r := ⟨b,fun _ => a,fun _ => Or.inl a⟩
+    Trace L S r := ⟨b,.transfer a⟩
 
-private theorem Trace.cons (a : Trace L S 0) (C : Clause) : Trace (C :: L) (C :: S) 0 := by
-  have := a.bound
-  have same (t : Transfers L S) : Transfers (C :: L) (C :: S) := by
-    intro w h
-    simpa using Nat.add_le_add_left (t w h) (w C)
-  refine ⟨by simp; omega,fun e => same (a.tight (by simpa using e)),?_⟩
-  intro le
-  simp only [List.length_cons] at le
-  rcases a.paid (by omega) with t | ⟨R,x⟩
-  · exact Or.inl (same t)
-  refine Or.inr ⟨R,?_⟩
-  intro w v h g
-  have := x w v h g
-  simp only [cons_total]
-  omega
+private theorem Trace.cons (a : Trace L S 0) (C : Clause) : Trace (C :: L) (C :: S) 0 :=
+  ⟨by simpa using a.bound,(a.layers.cons C).more (by simp)⟩
 
 private theorem merge {C} (m : C ∈ S) : Trace (C :: S) S 0 := by
-  refine ⟨by simp,by simp,fun _ => Or.inr ⟨C,?_⟩⟩
+  refine ⟨by simp,?_⟩
+  rw [List.length_cons,Nat.add_zero,show S.length+1-S.length = 1 by omega]
+  refine .share ⟨C,?_⟩ (.transfer (fun _ _ => Nat.le_refl _))
   intro w v _ _
   obtain ⟨A,B,rfl⟩ := List.mem_iff_append.mp m
   have le (T : CNF) : total v T ≤ total (fun D => max (w D) (v D)) T := by
@@ -114,8 +144,7 @@ private theorem merge {C} (m : C ∈ S) : Trace (C :: S) S 0 := by
   simp only [total,List.map_cons,List.map_append,List.sum_append,List.sum_cons] at *
   omega
 
-/-- Collapse duplicate requests and count each collapse against the
-one unit of slack permitted by the near-equality hypothesis. -/
+/-- Collapse duplicate requests and account for each merge. -/
 private theorem unique (L : CNF) :
     ∃ S, S.Nodup ∧ S ⊆ L ∧ L ⊆ S ∧ Trace L S 0 := by
   induction L with
@@ -176,7 +205,7 @@ theorem trace {F G} (d : Derive F G r 0) (L : CNF) (nd : L.Nodup) (sub : L ⊆ G
     · obtain ⟨S,n,v,z,J,t,f,w,l⟩ := ih L nd (fun _ a =>
         (List.mem_cons.mp (sub a)).resolve_left (by rintro rfl; contradiction)) he
       have := z.bound
-      exact ⟨S,n,v,⟨by omega,by intro; omega,fun e => Or.inl (z.tight (by omega))⟩,
+      exact ⟨S,n,v,⟨by omega,z.layers.more (by omega)⟩,
         J,t,f,w,by omega⟩
 
 end Beavers.Reuse

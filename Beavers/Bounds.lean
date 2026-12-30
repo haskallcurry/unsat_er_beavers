@@ -75,7 +75,7 @@ def witnesses : List Witness :=
    ⟨5,9,13,by decide,Certificate.Nine.lower⟩,
    ⟨6,9,13,by decide,Certificate.SixNine.lower⟩,
    ⟨5,10,15,by decide,Certificate.FiveTen.lower⟩,
-   ⟨6,10,15,by decide,Certificate.SixTen.lower⟩,
+   ⟨6,10,16,by decide,Certificate.SixTen.lower⟩,
    ⟨7,10,15,by decide,Certificate.SevenTen.lower⟩]
 
 def initialBound (n m : Nat) :=

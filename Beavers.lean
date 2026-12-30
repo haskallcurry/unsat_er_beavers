@@ -31,7 +31,7 @@ example : B 7 8 = 7 := exact_of_bounds (by decide)
 example : B 5 9 = 13 := B_five_nine
 example : B 6 9 = 13 := B_six_nine
 example : B 5 10 = 15 := B_five_ten
-example : 15 ≤ B 6 10 := (bounds 6 10).1
+example : 16 ≤ B 6 10 := (bounds 6 10).1
 example : B 7 10 = 15 := B_seven_ten
 example : Resolution.B 7 10 = 15 := Resolution.exact_of_bounds (by decide)
 example : 15 ≤ B 5 11 := (bounds 5 11).1

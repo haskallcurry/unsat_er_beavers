@@ -3,8 +3,8 @@ import Beavers.FiveTenOrdinary
 
 /-! Ten private blocks for the five-variable example. Blocks 3 and 7
 form one family, blocks 5 and 9 another, numbering from zero.
-Check both original coordinates and possible gate outputs. Index 5 is
-constant false and also represents any unused variable. -/
+Check both original coordinates and possible gate outputs. Both
+unused gate arguments and constant outputs are allowed. -/
 namespace Beavers.Certificate.FiveTen
 open Reuse
 

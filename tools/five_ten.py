@@ -85,7 +85,7 @@ def samples(search, cases):
     assert not extra
 
 
-def write_proof(name, search, perms, cases, groups):
+def proof_data(name, search, perms, groups):
     """Output packed witnesses and a separate Lean check for every orbit."""
     cube = search.cube
     n = cube.n
@@ -133,6 +133,14 @@ theorem backed_ok : Covers {n} 9 backed := by
   contradiction
 
 """
+    return body
+
+
+def write_proof(name, search, perms, cases, groups):
+    body = proof_data(name, search, perms, groups)
+    n = search.cube.n
+    code = search.cube.excluded.index
+    end = f"\nend Beavers.Certificate.{name}\n"
     body += f"""noncomputable def check (x : Nat) (moves : List Nat) :=
   testWith {n} db10 {len(groups[10])} backed (x :: inputs) (newMoves {n} x inputs moves)
     (lookup db10 {len(groups[10])} x) 4

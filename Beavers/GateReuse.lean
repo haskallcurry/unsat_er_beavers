@@ -47,7 +47,7 @@ private theorem extend {F H e C} (d : Derive F H 0 e)
     · exact sat_gates b u v D g
     · exact sat_set (t D g ne) (fun i a => fresh ⟨D,g,i,a⟩)
 
-private theorem sum_bound {F G S w} (nd : S.Nodup) (s : S ⊆ G ++ F) (h : FreeGates F G w) :
+theorem sum_bound {F G S w} (nd : S.Nodup) (s : S ⊆ G ++ F) (h : FreeGates F G w) :
     total w S ≤ F.length := by
   let T := S.filter fun C => decide (C ∈ F)
   have t : T.Nodup := nd.sublist List.filter_sublist
@@ -79,15 +79,15 @@ private theorem obstruct {F S x y z r} (h : Obstruction F F.length) (f : ¬ Uses
   simp [total] at le
   omega
 
-/-- Unless all introductions can be discarded, a proof below m+5 steps
-uses all inputs and all three clauses of its last essential gate. Its
-ordinary part can merge at most one pair of requests. -/
-theorem ordinary_or_trace {F n} (f : Hard F n)
-    {G r e} (d : Derive F G r e) (a : empty ∈ G) (l : r + e < F.length + 5) :
+/-- Move introductions to the front, then discard any dispensable
+final gate. The remaining ordinary proof uses every original input and
+all three clauses of its last gate. Earlier gates may be used partially. -/
+theorem ordinary_or_last {F n} (f : Hard F n)
+    {G r e} (d : Derive F G r e) (a : empty ∈ G) :
     (∃ J t, Derive F J t 0 ∧ empty ∈ J ∧ t ≤ r) ∨
-    ∃ x y z S k, ¬ Uses F z ∧ z ≠ x ∧ z ≠ y ∧
-      S.Nodup ∧ S ⊆ gates x y z ++ F ∧ Trace [empty] S k ∧
-      F.length + 3 ≤ S.length ∧ k ≤ r ∧ 1 ≤ e := by
+    ∃ H j x y z S k, Derive F H 0 j ∧ ¬ Uses H z ∧ z ≠ x ∧ z ≠ y ∧
+      S.Nodup ∧ S ⊆ gates x y z ++ H ∧ Trace [empty] S k ∧
+      (gates x y z ++ F).Nodup ∧ gates x y z ++ F ⊆ S ∧ k ≤ r ∧ j < e := by
   induction e generalizing G r with
   | zero => exact Or.inl ⟨_,_,d,a,Nat.le_refl _⟩
   | succ e ih =>
@@ -99,10 +99,10 @@ theorem ordinary_or_trace {F n} (f : Hard F n)
       by_cases simple : Prove H empty t
       · obtain ⟨M,i,C,o,c,w,le⟩ := simple
         have eq : C = empty := funext fun l => propext ⟨w l,False.elim⟩
-        rcases ih (p.trans o) (eq ▸ c) (by omega) with ⟨T,k,d',a',t'⟩ |
-            ⟨x,y,z,S,k,fr,u,v,nd,back,tr,len,le,_⟩
+        rcases ih (p.trans o) (eq ▸ c) with ⟨T,k,d',a',t'⟩ |
+            ⟨H,j,x,y,z,S,k,pr,fr,u,v,nd,back,tr,uniq,sub,le,lt⟩
         · exact Or.inl ⟨T,k,d',a',by omega⟩
-        · exact Or.inr ⟨x,y,z,S,k,fr,u,v,nd,back,tr,len,by omega,by omega⟩
+        · exact Or.inr ⟨H,j,x,y,z,S,k,pr,fr,u,v,nd,back,tr,uniq,sub,by omega,by omega⟩
       obtain ⟨distinct,all⟩ := no_gate g m s fresh u v simple
       have fr : ¬ Uses F z := fun ⟨C,c,i,p'⟩ => fresh ⟨C,p.subset c,i,p'⟩
       have used : F ⊆ S := by
@@ -122,22 +122,38 @@ theorem ordinary_or_trace {F n} (f : Hard F n)
         · exact ⟨_,m,false,by simp [clause]⟩
         · exact ⟨_,m,true,by simp [clause]⟩
         · exact ⟨_,m,true,by simp [clause]⟩
-      have len : (gates x y z ++ F).length = 3 + F.length := by simp [gates]; omega
-      have := uniq.length_le_of_subset sub
-      have hi := tr.bound
-      simp only [List.length_cons,List.length_nil] at hi
-      have back : S ⊆ gates x y z ++ F := by
-        cases e with
-        | zero => cases p; exact s
-        | succ e =>
-          intro C c
-          apply byContradiction
-          intro no
-          have big := (List.nodup_cons.mpr ⟨no,uniq⟩).length_le_of_subset
-            (List.cons_subset.mpr ⟨c,sub⟩)
-          rw [List.length_cons] at big
-          omega
-      exact Or.inr ⟨x,y,z,S,r,fr,u,v,nd,back,tr,by omega,Nat.le_refl _,by omega⟩
+      exact Or.inr ⟨H,e,x,y,z,S,r,p,fresh,u,v,nd,s,tr,uniq,sub,Nat.le_refl _,by omega⟩
+
+theorem reverse_subset {U S : CNF} (nd : U.Nodup) (sub : U ⊆ S)
+    (le : S.length ≤ U.length) : S ⊆ U := by
+  intro C c
+  apply byContradiction
+  intro no
+  have big := (List.nodup_cons.mpr ⟨no,nd⟩).length_le_of_subset
+    (List.cons_subset.mpr ⟨c,sub⟩)
+  rw [List.length_cons] at big
+  omega
+
+/-- Unless all introductions can be discarded, a proof below m+5 steps
+uses all inputs and all three clauses of its last essential gate. Its
+ordinary part can merge at most one pair of requests. -/
+theorem ordinary_or_trace {F n} (f : Hard F n)
+    {G r e} (d : Derive F G r e) (a : empty ∈ G) (l : r + e < F.length + 5) :
+    (∃ J t, Derive F J t 0 ∧ empty ∈ J ∧ t ≤ r) ∨
+    ∃ x y z S k, ¬ Uses F z ∧ z ≠ x ∧ z ≠ y ∧
+      S.Nodup ∧ S ⊆ gates x y z ++ F ∧ Trace [empty] S k ∧
+      F.length + 3 ≤ S.length ∧ k ≤ r ∧ 1 ≤ e := by
+  rcases ordinary_or_last f d a with yes | ⟨H,j,x,y,z,S,k,pr,fr,u,v,nd,s,tr,uniq,sub,le,lt⟩
+  · exact Or.inl yes
+  have len : (gates x y z ++ F).length = 3 + F.length := by simp [gates]; omega
+  have := uniq.length_le_of_subset sub
+  have hi := tr.bound
+  simp only [List.length_cons,List.length_nil] at hi
+  refine Or.inr ⟨x,y,z,S,k,fun ⟨C,c,i,p⟩ => fr ⟨C,pr.subset c,i,p⟩,u,v,nd,?_,tr,
+    by omega,le,by omega⟩
+  cases j with
+  | zero => cases pr; exact s
+  | succ j => exact reverse_subset uniq sub (by omega)
 
 /-- Two weights can rule out the one possible reuse. -/
 theorem ordinary {F n} (f : Hard F n) (h : Obstruction F F.length)

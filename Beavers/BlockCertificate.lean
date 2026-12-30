@@ -1,75 +1,104 @@
 import Beavers.BlockWeight
 import Beavers.Prefix
 
-/-! A finite obstruction for the one possible shared line of a
-short proof with a gate. Test every original coordinate and possible
-gate output. Index n is constant false and represents any unused
-variable. -/
+/-! Finite obstructions for shared lines. The tests are original
+coordinates and possible OR outputs. We allow all unused coordinates
+to be set to the same constant, which can satisfy a spare gate clause. -/
 namespace Beavers.Certificate.Blocks
 open Reuse
 
-private def test (i j k : Nat) := k.testBit i || k.testBit j
-private def assign (x y z k : Nat) := setVar k.testBit z (test x y k)
+abbrev Tests := List (Nat × Nat)
 
-variable {n : Nat} {blocks : Reuse.Blocks}
-variable (limit : ∀ B ∈ blocks, ∀ k ∈ B, k < 2^n)
+def tests (n : Nat) : Tests :=
+  (List.range n).flatMap fun i => (List.range (i+1)).map fun j => (j,i)
 
-include limit in
-private theorem coordinates (x y z i) :
-    ∃ j ∈ List.range (n+1), ∃ l ∈ List.range (n+1), ∀ B ∈ blocks, ∀ k ∈ B,
-      assign x y z k i = test j l k := by
-  have eq (k : Nat) (u : k < 2^n) (t : Nat) : k.testBit t = k.testBit (min t n) := by
-    by_cases h : t ≤ n
-    · rw [Nat.min_eq_left h]
-    have low : n ≤ t := by omega
-    rw [Nat.min_eq_right low,Nat.testBit_lt_two_pow u,
-      Nat.testBit_lt_two_pow (Nat.lt_of_lt_of_le u (Nat.pow_le_pow_right (by decide) low))]
-  have m (t) : min t n ∈ List.range (n+1) := List.mem_range.mpr (by omega)
-  by_cases u : i = z
-  · refine ⟨_,m x,_,m y,fun B r k s => ?_⟩
-    simp only [assign,setVar,u,↓reduceIte,test]
-    rw [eq k (limit _ r k s) x,eq k (limit _ r k s) y]
-  refine ⟨_,m i,_,m i,fun B r k s => ?_⟩
-  simp [assign,setVar,u,test,eq k (limit _ r k s) i]
+theorem mem_tests {n x y} (xle : x ≤ y) (lt : y < n) : (x,y) ∈ tests n :=
+  List.mem_flatMap.mpr ⟨y,List.mem_range.mpr lt,
+    List.mem_map.mpr ⟨x,List.mem_range.mpr (by omega),rfl⟩⟩
 
-private instance (Q i j) : Decidable (Crosses Q (test i j)) := by
+def test (p : Nat × Nat) (k : Nat) := k.testBit p.1 || k.testBit p.2
+def pad (n : Nat) (b : Bool) (k i : Nat) := if i < n then k.testBit i else b
+def assign (n : Nat) (b : Bool) (x y z k : Nat) :=
+  setVar (pad n b k) z (pad n b k x || pad n b k y)
+
+/-- One coordinate is either constant, a projection, or the chosen OR. -/
+def Represents (v : Nat → Assignment) (T : Tests) :=
+  ∀ i, (∃ b, ∀ k, v k i = b) ∨ ∃ p ∈ T, ∀ k, v k i = test p k
+
+variable {n : Nat} {blocks : Reuse.Blocks} {v : Nat → Assignment} {T : Tests}
+
+/-- The chosen family of tests contains all projections. If the
+gate is genuinely binary it also contains this pair of arguments. -/
+def Includes (n x y : Nat) (T : Tests) :=
+  (∀ i < n, (i,i) ∈ T) ∧ (x < n → y < n → (min x y,max x y) ∈ T)
+
+theorem represents {x y} (z b) (h : Includes n x y T) :
+    Represents (assign n b x y z) T := by
+  intro i
+  have proj (j) (lt : j < n) (e : ∀ k, assign n b x y z k i = k.testBit j) :
+      ∃ p ∈ T, ∀ k, assign n b x y z k i = test p k :=
+    ⟨_,h.1 j lt,fun k => by simpa [test] using e k⟩
+  by_cases hit : i = z
+  · by_cases a : x < n
+    · by_cases c : y < n
+      · right
+        refine ⟨_,h.2 a c,fun k => ?_⟩
+        rcases Nat.le_total x y with le | le
+        · simp [assign,setVar,hit,pad,test,a,c,Nat.min_eq_left le,Nat.max_eq_right le]
+        · simp [assign,setVar,hit,pad,test,a,c,Nat.min_eq_right le,Nat.max_eq_left le,Bool.or_comm]
+      cases b
+      · exact .inr (proj x a (by simp [assign,setVar,hit,pad,a,c]))
+      exact .inl ⟨true,by simp [assign,setVar,hit,pad,c]⟩
+    by_cases c : y < n
+    · cases b
+      · exact .inr (proj y c (by simp [assign,setVar,hit,pad,a,c]))
+      exact .inl ⟨true,by simp [assign,setVar,hit,pad,a]⟩
+    exact .inl ⟨b,by simp [assign,setVar,hit,pad,a,c]⟩
+  by_cases a : i < n
+  · exact .inr (proj i a (by simp [assign,setVar,hit,pad,a]))
+  exact .inl ⟨b,by simp [assign,setVar,hit,pad,a]⟩
+
+theorem includes_all (n x y) : Includes n x y (tests n) :=
+  ⟨fun _ a => mem_tests (Nat.le_refl _) a,fun a b => mem_tests (by omega) (by omega)⟩
+
+instance (Q p) : Decidable (Crosses Q (test p)) := by
   unfold Crosses; infer_instance
 
-include limit in
-private theorem family {Q} (x y z) (sub : Q ⊆ blocks) (len : 2 ≤ Q.length)
-    (nd : Q.Nodup) (ok : ∀ i ∈ List.range (n+1), ∀ j ∈ List.range (n+1), Crosses Q (test i j)) :
-    Family (assign x y z) blocks Q := by
+def Good (T : Tests) (P Q : Reuse.Blocks) :=
+  Q ⊆ P ∧ 2 ≤ Q.length ∧ Q.Nodup ∧ ∀ p ∈ T, Crosses Q (test p)
+
+instance (T P Q) : Decidable (Good T P Q) := by unfold Good; infer_instance
+
+theorem family {Q} (rep : Represents v T) (good : Good T blocks Q) :
+    Family v blocks Q := by
+  obtain ⟨sub,len,nd,ok⟩ := good
   refine ⟨sub,len,nd,fun i => ?_⟩
-  obtain ⟨j,m,k,l,e⟩ := coordinates limit x y z i
-  rcases ok j m k l with ⟨B,r,⟨c,u,f⟩,d,v,g⟩ | ⟨w,h⟩
-  · exact Or.inl ⟨B,r,⟨c,u,(e B (sub r) _ u).trans f⟩,d,v,(e B (sub r) _ v).trans g⟩
-  · exact Or.inr ⟨w,fun B r c u => (e B (sub r) c u).trans (h B r c u)⟩
+  rcases rep i with ⟨b,h⟩ | ⟨p,m,e⟩
+  · exact .inr ⟨b,fun _ _ k _ => h k⟩
+  simpa only [e] using ok p m
 
-private def Links (n : Nat) (A B T : Block) :=
-  ∃ k ∈ T, ∀ i ∈ List.range (n+1), ∀ j ∈ List.range (n+1), ∃ v ∈ A ++ B,
-    test i j v = test i j k
+def Links (T : Tests) (A B D : Block) :=
+  ∃ k ∈ D, ∀ p ∈ T, ∃ l ∈ A ++ B, test p l = test p k
 
-private instance (n A B T) : Decidable (Links n A B T) := by unfold Links; infer_instance
+instance (T A B D) : Decidable (Links T A B D) := by unfold Links; infer_instance
 
-include limit in
-private theorem between {A B T} (x y z) (s : A ∈ blocks) (t : B ∈ blocks)
-    (u : T ∈ blocks) (h : Links n A B T) : Between (assign x y z) A B T := by
+theorem between {A B D} (rep : Represents v T) (pos : 0 < A.length)
+    (h : Links T A B D) : Between v A B D := by
   obtain ⟨k,m,r⟩ := h
   refine ⟨k,m,fun i => ?_⟩
-  obtain ⟨j,n,l,w,e⟩ := coordinates limit x y z i
-  obtain ⟨v,q,f⟩ := r j n l w
-  refine ⟨v,q,?_⟩
-  rcases List.mem_append.mp q with d | d
-  · exact (e A s v d).trans (f.trans (e T u k m).symm)
-  · exact (e B t v d).trans (f.trans (e T u k m).symm)
+  rcases rep i with ⟨b,h⟩ | ⟨p,u,e⟩
+  · obtain ⟨a,t⟩ := List.exists_mem_of_length_pos pos
+    exact ⟨a,List.mem_append.mpr (.inl t),(h a).trans (h k).symm⟩
+  obtain ⟨l,a,t⟩ := r p u
+  exact ⟨l,a,(e l).trans (t.trans (e k).symm)⟩
 
-private def missed (n c : Nat) (B : Block) :=
+def missed (n c : Nat) (B : Block) :=
   B.any fun k => (List.range n).all fun i => !(c.testBit (index (i,k.testBit i)))
 
-private theorem one {m} {inputs : List Nat} (e : Eligible n m (inputs.map (decode n)))
+theorem one {m} {inputs : List Nat} (e : Eligible n m (inputs.map (decode n)))
     (nd : blocks.Nodup) (check : ∀ c ∈ inputs, (blocks.filter (missed n c)).length ≤ 1)
-    (x y z : Nat) (fresh : ¬ Uses (inputs.map (decode n)) z) :
-    ∀ C ∈ inputs.map (decode n), count blocks (Touch (assign x y z) anyPoint C) ≤ 1 := by
+    (b : Bool) (x y z : Nat) (fresh : ¬ Uses (inputs.map (decode n)) z) :
+    ∀ C ∈ inputs.map (decode n), count blocks (Touch (assign n b x y z) anyPoint C) ≤ 1 := by
   classical
   intro C m
   obtain ⟨c,u,rfl⟩ := List.mem_map.mp m
@@ -84,40 +113,37 @@ private theorem one {m} {inputs : List Nat} (e : Eligible n m (inputs.map (decod
   have lt := List.mem_range.mp l
   have ne : i ≠ z := fun eq => fresh (eq ▸ e.active i lt)
   have no : c.testBit (index (i,k.testBit i)) = false := Bool.eq_false_iff.mpr fun hit =>
-    n ⟨(i,k.testBit i),⟨lt,hit⟩,by simp [assign,setVar,ne]⟩
+    n ⟨(i,k.testBit i),⟨lt,hit⟩,by simp [assign,setVar,ne,pad,lt]⟩
   simp [no]
 
-def Check (n : Nat) (inputs : List Nat) (P Q : Reuse.Blocks) (a b : Block) : Prop :=
+def Points (n : Nat) (inputs : List Nat) (P : Reuse.Blocks) :=
   P.Nodup ∧ P.length = inputs.length ∧ (∀ X ∈ P, 0 < X.length) ∧
-  (∀ X ∈ P, ∀ k ∈ X, k < 2^n) ∧
-  (∀ c ∈ inputs, (P.filter (missed n c)).length ≤ 1) ∧
-  Q ⊆ P ∧ 2 ≤ Q.length ∧ Q.Nodup ∧
-  [a,b] ⊆ P ∧ [a,b].Nodup ∧
-  (∀ i ∈ List.range (n+1), ∀ j ∈ List.range (n+1),
-    Crosses Q (test i j) ∧ Crosses [a,b] (test i j)) ∧
-  ∀ X ∈ Q, Links n X a b ∧ Links n X b a
+  ∀ c ∈ inputs, (P.filter (missed n c)).length ≤ 1
 
-set_option synthInstance.maxSize 512 in
+instance (n inputs P) : Decidable (Points n inputs P) := by unfold Points; infer_instance
+
+def Check (n : Nat) (inputs : List Nat) (P Q : Reuse.Blocks) (a b : Block) : Prop :=
+  Points n inputs P ∧ Good (tests n) P Q ∧ Good (tests n) P [a,b] ∧
+  ∀ X ∈ Q, Links (tests n) X a b ∧ Links (tests n) X b a
+
 instance (n inputs P Q a b) : Decidable (Check n inputs P Q a b) := by
   unfold Check; infer_instance
 
 theorem obstruction {inputs P Q a b m} (e : Eligible n m (inputs.map (decode n)))
     (ok : Check n inputs P Q a b) :
     Obstruction (inputs.map (decode n)) (inputs.map (decode n)).length := by
-  obtain ⟨nd,len,pos,small,check,sub,two,uniq,sub',uniq',cross,links⟩ := ok
+  obtain ⟨⟨nd,len,pos,check⟩,left,right,links⟩ := ok
   rw [List.length_map,← len]
   intro x y z fresh u v R
-  have s := family small x y z sub two uniq (fun i r j t => (cross i r j t).1)
-  have t := family small x y z sub' (by simp) uniq' (fun i r j t => (cross i r j t).2)
-  have ca := sub' (List.mem_cons_self (a := a))
-  have cb := sub' (List.mem_cons_of_mem _ (List.mem_cons_self (a := b)))
-  apply families s t _ _ (one e nd check x y z fresh) _ R
+  have r := represents z false (includes_all n x y)
+  have s := family r left
+  apply families s (family r right) _ _ (one e nd check false x y z fresh) _ R
   · intro X h
-    exact ⟨between small x y z (s.sub h) ca cb (links X h).1,
-      between small x y z (s.sub h) cb ca (links X h).2⟩
+    have j := pos _ (s.sub h)
+    exact ⟨between r j (links X h).1,between r j (links X h).2⟩
   · intro X h
     exact List.exists_mem_of_length_pos (pos X h)
-  · exact fun C c B _ k _ => sat_gates k.testBit u v C c
+  · exact fun C c B _ k _ => sat_gates (pad n false k) u v C c
 
 theorem lower {inputs P Q a b m} (e : Eligible n m (inputs.map (decode n)))
     (no : ¬ Prefix.Cheap (inputs.map (decode n)) (m+5))
