@@ -72,6 +72,12 @@ example {n m F} (e : Eligible n m F) :
       WidthDegree3 (n+t) G ∧ literalCount (n+t) G ≤ 5 * literalCount n F ∧
       ∀ r, Refutes G r → Refutes F (r + 6 * literalCount n F) := e.sparsify
 
+example (d : Nat) :
+    ∃ n m F, d < n ∧ Eligible n m F ∧
+      (∀ G r e, Derive F G r e → empty ∈ G → d * literalCount n F < (d+1)*r) ∧
+      ∃ s, Resolution.Refutes F s ∧ s < literalCount n F :=
+  Projection.near_linear d
+
 example (k : Nat) : Minimum (Simplex.formula k) (Simplex.cost k) := Simplex.minimum k
 example (k : Nat) : Simplex.cost k ≤ B (Simplex.width k) (Simplex.count k) := B_simplex k
 example : B 4 9 = 11 := exact_of_bounds (by decide)
@@ -182,6 +188,26 @@ When a row drops from $s$ coordinates to $s-1$, charge the least power of two at
 The matching ordinary proof removes the newest layer of XORs from each exclusion using one resolution per output. Resolve each pair of resulting clauses on the newest message bit and recurse. With $k+1$ bits the extra cost is $2^k(2^{k+1}-1)$, exactly the increase in the lower bound.
 
 There are [exactly](Beavers/Quadratic.lean) $2^k n+12(n-k)$ literal occurrences in the input. This family therefore gives linear cost in the number of literal occurrences.
+
+### Almost one resolution per input literal
+
+[Projection.near_linear](Beavers/ProjectionBound.lean) gives, for every natural number $d$, a minimally unsatisfiable formula with $L$ input literal occurrences that needs **more than $dL/(d+1)$ resolutions**, even with free signed introductions. For example, taking $d=99$ forces more than $0.99L$ resolutions. The theorem also gives an ordinary proof in fewer than $L$ steps for these same formulas.
+
+The [construction](Beavers/ProjectionCNF.lean) uses words $w$ of length $k\ge2$ over an alphabet of $q$ symbols. Let $w_{-i}$ be the word with position $i$ deleted. There are three kinds of clauses.
+
+* For each position $i$, require at least one selected symbol with $\bigvee_a x_{i,a}$.
+* For every position $i$ and partial word $u$ missing that position, require $y_{i,u}$ if all the symbols of $u$ are selected. This is the clause $y_{i,u}\lor\bigvee_{j\ne i}\neg x_{j,u_j}$.
+* For each full word $w$, exclude its $k$ indicators being simultaneously true with $\bigvee_i\neg y_{i,w_{-i}}$.
+
+Choosing one selected symbol per position gives a word whose indicators must all be true. [ProjectionMinimal.lean](Beavers/ProjectionMinimal.lean) proves that each clause is essential. The dimensions and literal count are
+
+$$
+n=kq+kq^{k-1},\qquad m=k+kq^{k-1}+q^k,\qquad L=kq+k^2q^{k-1}+kq^k.
+$$
+
+For each word, set exactly its selected symbols and indicators to true. This falsifies only its exclusion. Track the indicators common to the clauses it falsifies. If a resolution removes an indicator for two words, the two words agree on that projection. If either word retains a second indicator, the other word must also make that indicator true to falsify the resolvent. Agreement on two different projections forces the words to be identical.
+
+Thus the [first $k-1$ removals](Beavers/LastPivot.lean) per word require separate resolutions. At most $q$ words share a last indicator. This gives [at least](Beavers/ProjectionCost.lean) $(k-1)q^k+q^{k-1}$ resolutions. An [ordinary proof](Beavers/ProjectionUpper.lean) resolves each exclusion against its $k$ implications, then combines the results in a $q$-way tree. Taking $k=4d+4$ and $q=k^2/2$ gives the claimed bounds.
 
 ### What the counting arguments can prove about literal occurrences
 
