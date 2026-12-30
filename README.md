@@ -178,6 +178,15 @@ The matching ordinary proof removes the newest layer of XORs from each exclusion
 
 There are [exactly](Beavers/Quadratic.lean) $2^k n+12(n-k)$ literal occurrences in the input. This family therefore gives linear cost in the number of literal occurrences.
 
+### What the counting arguments can prove about literal occurrences
+
+Write $L$ for the [total number of input literal occurrences](Beavers/Literals.lean). A literal present in two clauses contributes twice. The signed ER question is whether, for every constant $c$, some minimally unsatisfiable input requires more than $cL$ steps.
+
+[ChargeLimit.lean](Beavers/ChargeLimit.lean) proves that both methods above and below based on common coordinates can certify **at most $L-m+1$** steps. This limits the certificates themselves. The shortest proof of the formula could be longer.
+
+* For ordered assignments, each positive charge needs an input clause falsified by this assignment and satisfied by every earlier one. The first charge is at most the width of that clause. Each subsequent charge is at most its width minus one.
+* For the rectangle argument with $k$ tracked coordinates, all rows falsifying one input agree on those coordinates. Only clauses of width at least $k$ can be falsified. If there are $b$ such clauses, applying the rectangle inequality to each group of rows bounds every price by $b$. The last price is at most one because no agreement is needed on the empty set of coordinates. The total is at most $1+(k-1)b$ for $k>0$.
+
 ### Why the table has blank cells
 
 [Deficiency.lean](Beavers/Deficiency.lean) proves Tarsi’s lemma, $n+1\le m$, by [saturating](Beavers/Saturation.lean) the formula and splitting a variable of minimum degree. Each essential clause needs a private falsifying assignment, giving $m\le2^n$. Conversely, [Number.lean](Beavers/Number.lean) constructs an example for every size between those limits by joining two smaller minimally unsatisfiable formulas with a fresh selector. One branch uses all the previous variables.
