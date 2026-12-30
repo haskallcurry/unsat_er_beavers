@@ -5,6 +5,18 @@ import Beavers.TwinProof
 /-! Checked examples for exact dimensions. -/
 namespace Beavers
 
+private theorem simplex_six : Simplex.cost 6 = 2667 := by rw [Simplex.closed]; decide +kernel
+
+example : Minimum (Simplex.formula 6) 2667 := by
+  simpa only [simplex_six] using Simplex.minimum 6
+example : Resolution.Minimum (Simplex.formula 6) 2667 := by
+  simpa only [simplex_six] using Simplex.ordinary_minimum 6
+example : 2667 ≤ B 63 292 := by
+  simpa only [simplex_six,show Simplex.width 6 = 63 by decide,
+    show Simplex.count 6 = 292 by decide] using B_simplex 6
+example {n m} (p : 0 < n) (a : 5*n ≤ m) (b : m ≤ 2^n) : n^2 ≤ 6 * B n m :=
+  B_quadratic p a b
+
 example : B 0 1 = 0 := B_one 0
 example : B 1 2 = 1 := exact_of_bounds (by decide)
 example : B 2 3 = 2 := exact_of_bounds (by decide)

@@ -9,7 +9,7 @@ import Beavers.SevenTen
 import Beavers.CoreProfile
 import Beavers.SixNine
 import Beavers.Monotone
-import Beavers.Resolution
+import Beavers.Quadratic
 
 /-! Computable bounds for the exact dimensions. Lower bounds may be
 transported only by constructions which use the required number of
@@ -89,9 +89,27 @@ theorem initialBound_le {n m} (ok : feasible n m) : initialBound n m ≤ B n m :
   | cons w W ih =>
     exact Nat.max_le.mpr ⟨witnessBound_le w.ok w.proof n m,ih⟩
 
+/-- Try all simplex dimensions that fit. The closed form avoids
+constructing the input formula or summing its charges. -/
+def simplexBound (n m : Nat) :=
+  ((List.range ((n+1).log2+1)).map fun k =>
+    let v := Simplex.width k
+    witnessBound v (Simplex.count k) (v*(2*v+1)/3) n m).foldr max 0
+
+theorem simplexBound_le (n m : Nat) : simplexBound n m ≤ B n m := by
+  unfold simplexBound
+  generalize List.range ((n+1).log2+1) = L
+  induction L with
+  | nil => exact Nat.zero_le _
+  | cons k L ih =>
+    have t := B_simplex k
+    rw [Simplex.closed] at t
+    exact Nat.max_le.mpr ⟨witnessBound_le (Simplex.eligible k).feasible t n m,ih⟩
+
 def lower (n m : Nat) : Nat :=
   if feasible n m then
-    ((List.range (n+1)).map fun v => max (cycleBound n m v) (twinBound n m v)).foldr max (initialBound n m)
+    ((List.range (n+1)).map fun v => max (cycleBound n m v) (twinBound n m v)).foldr max
+      (max (initialBound n m) (simplexBound n m))
   else 0
 
 theorem B_deficiency_three {n} (dim : 4 ≤ n) : B n (n+3) ≤ 4*n-7 :=
@@ -109,11 +127,12 @@ def upper (n m : Nat) :=
 theorem lower_le (n m) : lower n m ≤ B n m := by
   by_cases ok : feasible n m
   · simp only [lower,ok,↓reduceIte]
-    suffices aux : ∀ L : List Nat, (L.map fun v => max (cycleBound n m v) (twinBound n m v)).foldr max (initialBound n m) ≤ B n m
+    suffices aux : ∀ L : List Nat, (L.map fun v => max (cycleBound n m v) (twinBound n m v)).foldr max
+        (max (initialBound n m) (simplexBound n m)) ≤ B n m
       from aux _
     intro L
     induction L with
-    | nil => exact initialBound_le ok
+    | nil => exact Nat.max_le.mpr ⟨initialBound_le ok,simplexBound_le n m⟩
     | cons t L ih =>
       simp only [List.map_cons,List.foldr_cons]
       exact Nat.max_le.mpr ⟨Nat.max_le.mpr ⟨cycleBound_le n m t,twinBound_le n m t⟩,ih⟩

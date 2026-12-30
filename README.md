@@ -4,7 +4,7 @@
 
 ## Small beavers
 
-Every entry is verified in Lean for **both ER and ordinary resolution**. A single number is exact for both. A range gives inclusive bounds on both maxima, which could differ within the range. Values are nondecreasing down each column through its last feasible row. They can decrease across a row. For example, $B(5,7)=9$ and $B(6,7)=6$.
+In this revision, gate inputs are positive variables. Every entry is verified in Lean for **both ER and ordinary resolution**. A single number is exact for both. A range gives inclusive bounds on both maxima, which could differ within the range. Values are nondecreasing down each column through its last feasible row. They can decrease across a row. For example, $B(5,7)=9$ and $B(6,7)=6$.
 
 **m** = clauses (rows), **n** = variables (columns). A cell is blank exactly when no such formula exists, meaning $m \le n$ or $m>2^n$.
 
@@ -65,6 +65,8 @@ To use the results in Lean, import the library.
 import Beavers
 open Beavers
 
+example (k : Nat) : Minimum (Simplex.formula k) (Simplex.cost k) := Simplex.minimum k
+example (k : Nat) : Simplex.cost k ≤ B (Simplex.width k) (Simplex.count k) := B_simplex k
 example : B 4 9 = 11 := exact_of_bounds (by decide)
 example : B 5 7 = 9 := B_two (by decide)
 example : B 6 7 = 6 := B_one 6
@@ -150,6 +152,27 @@ The CLI also uses these bounds beyond the table.
 | $n\ge3$, $m=2^n-3$ | $2^n-3$ | `B_minus_three` |
 | $n\ge4$, $m=2^n-4$ | $2^n-4$ | `B_minus_four` |
 | $n\ge4$, $m=2^n-5$ | $2^n-5$ | `B_minus_five` |
+
+### A quadratic family in both variables and clauses
+
+For each $k\ge 1$, the [binary simplex code](Beavers/Simplex.lean) gives a minimally unsatisfiable [formula](Beavers/SimplexCNF.lean) with
+
+$$
+n=2^k-1, \qquad m=2^k+4(n-k)\le 5n, \qquad
+\text{minimum cost}=\frac{n(2n+1)}{3}.
+$$
+
+[Simplex.minimum](Beavers/SimplexProof.lean) proves this exact cost for the individual formula in both systems. Even if introductions are free, at least this many **resolutions** are necessary. For example, 63 variables and 292 clauses require 2,667 resolutions. Consequently $B(63,292)\ge 2667$. [B_quadratic](Beavers/Quadratic.lean) also gives $6B(n,m)\ge n^2$ whenever $n>0$ and $5n\le m\le 2^n$.
+
+Give every nonempty subset of the $k$ message bits a variable for its parity. Each new bit adds a variable and an XOR with every previous coordinate. Encode each XOR by four ternary input clauses. The $2^k$ possible messages give exactly $2^k$ valid rows. For each row add a clause of width $n$ excluding just that row. Every exclusion has its own private row. For any one of the XOR clauses, choose the input bits it checks, flip just the checked output and compute the rest correctly. This satisfies every other clause.
+
+For the lower bound, track the original coordinates common to all available clauses falsified by a given row. Initially there are $n$, at the end there are zero, and one resolution can remove at most one. A new gate preserves them by extending the row to satisfy the gate clauses.
+
+When a row drops from $s$ coordinates to $s-1$, charge the least power of two at least $s$. All rows falsifying the resolvent agree on those $s-1$ remaining coordinates. Include the constant zero column. The [rectangle bound](Beavers/SimplexRectangle.lean) says that the number of such rows times the number of constant columns, rounded **up** to a power of two, is at most $2^k$. Thus each resolution costs at most $2^k$ across the $2^k$ rows. [CoordinateCost.lean](Beavers/CoordinateCost.lean) formalizes this argument. Summing the charges for one row gives $n(2n+1)/3$.
+
+The matching ordinary proof removes the newest layer of XORs from each exclusion using one resolution per output. Resolve each pair of resulting clauses on the newest message bit and recurse. With $k+1$ bits the extra cost is $2^k(2^{k+1}-1)$, exactly the increase in the lower bound.
+
+There are [exactly](Beavers/Quadratic.lean) $2^k n+12(n-k)$ literal occurrences in the input. This family therefore gives linear cost in the number of literal occurrences.
 
 ### Why the table has blank cells
 

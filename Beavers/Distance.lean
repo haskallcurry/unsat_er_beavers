@@ -30,12 +30,12 @@ variable {F : CNF} {v : Assignment} {V : List Assignment} {L : List Nat}
 
 private def extend (x y z : Nat) (v : Assignment) := setVar v z (v x || v y)
 
-private theorem Common.unchanged (h : Common F v L) (f : ¬ Uses F z)
+theorem Common.unchanged (h : Common F v L) (f : ¬ Uses F z)
     {i} (m : i ∈ L) (w : Assignment) : extend x y z w i = w i := by
   have ne : i ≠ z := fun e => f (e ▸ h.active i m)
   simp [extend,setVar,ne]
 
-private theorem Common.gate (h : Common F v L) (f : ¬ Uses F z) (u : z ≠ x) (t : z ≠ y) :
+theorem Common.gate (h : Common F v L) (f : ¬ Uses F z) (u : z ≠ x) (t : z ≠ y) :
     Common (gates x y z ++ F) (extend x y z v) L := by
   refine ⟨h.nd,?_,?_⟩
   · intro i m
@@ -64,7 +64,7 @@ private theorem Count.gate (h : Count F V k) (f : ¬ Uses F z) (u : z ≠ x) (t 
     rw [j.unchanged f q,j.unchanged f q]
     exact d i q
 
-private theorem Common.keep (h : Common F v L) (s : Sat v R) :
+theorem Common.keep (h : Common F v L) (s : Sat v R) :
     Common (R :: F) v L := by
   refine ⟨h.nd,?_,?_⟩
   · intro i m
@@ -88,7 +88,7 @@ private theorem Count.keep (h : Count F V k) (s : ∀ v ∈ V, Sat v R) :
   | cons _ t ih =>
     exact .cons (ih (fun _ m => s _ (List.mem_cons_of_mem _ m))) (t.keep (s _ List.mem_cons_self))
 
-private theorem Common.lose (h : Common F v L) (c : C ∈ F) (d : D ∈ F) (i : Nat) :
+theorem Common.lose (h : Common F v L) (c : C ∈ F) (d : D ∈ F) (i : Nat) :
     Common (resolve C D i :: F) v (L.erase i) := by
   refine ⟨h.nd.erase i,?_,?_⟩
   · intro j m
