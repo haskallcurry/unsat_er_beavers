@@ -107,7 +107,7 @@ theorem B_succ_clause {n m} (room : m < 2^n) : B n m ≤ B n (m+1) := by
   obtain ⟨C,c,i,a,miss⟩ := short_face u (by rw [len,e.size]; exact room)
   obtain ⟨H,h,t⟩ := split_face g sat c a miss
   rw [len,e.size] at h
-  have sim : Restriction.Sim H F (fun _ => false) := by
+  have sim : Restriction.Sim H F (fun _ => none) := by
     refine ⟨fun j p => h.active j (e.bound j p),?_⟩
     intro X x _
     obtain ⟨Y,y,s⟩ := t X x

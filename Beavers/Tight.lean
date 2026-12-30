@@ -31,11 +31,11 @@ theorem tight_lower {F G r W w} (pk : Packing F W) (h : Weight F w)
 
 /-- A weight obstruction to a read-once proof with one OR introduction. -/
 def GateWeight (F : CNF) (k : Nat) :=
-  ∀ x y z, ¬ Uses F z → z ≠ x → z ≠ y →
+  ∀ (x y : Lit) (z : Nat), ¬ Uses F z → z ≠ x.1 → z ≠ y.1 →
     ∃ w, Weight F w ∧ k < w empty ∧ ∀ C ∈ gates x y z, w C = 0
 
-private theorem one_gate {F W G r x y z} (pk : Packing F W) (special : GateWeight F W.length)
-    (fresh : ¬ Uses F z) (u : z ≠ x) (v : z ≠ y)
+private theorem one_gate {F W G r} {x y : Lit} {z} (pk : Packing F W) (special : GateWeight F W.length)
+    (fresh : ¬ Uses F z) (u : z ≠ x.1) (v : z ≠ y.1)
     (d : Derive (gates x y z ++ F) G r 0) (a : empty ∈ G) (l : r ≤ W.length+2) :
     Prove F empty r := by
   obtain ⟨w,h,hi,zero⟩ := special x y z fresh u v
@@ -65,7 +65,7 @@ private theorem one_gate {F W G r x y z} (pk : Packing F W) (special : GateWeigh
   have eq : T.length + U.length = S.length := split S
   have unsat : Unsat T := by
     intro a ha
-    apply sound (F := S) (k := t) ⟨_,_,_,p,m,by omega⟩ (setVar a z (a x || a y))
+    apply sound (F := S) (k := t) ⟨_,_,_,p,m,by omega⟩ (setVar a z (litVal a x || litVal a y))
     intro C c
     rcases List.mem_append.mp (sub c) with i | i
     · exact sat_gates a u v C i

@@ -2,8 +2,7 @@ import Beavers.BlockCertificate
 import Beavers.ThreeBlocks
 
 /-! A finite certificate ruling out two merges for every introduction.
-Two different choices of a third family may be used, each valid for
-all gates except one unordered pair of arguments. -/
+For each signed pair, one of two triples of families must work. -/
 namespace Beavers.Certificate.Blocks
 open Reuse
 
@@ -20,8 +19,8 @@ instance (T P X Y Z) : Decidable (Triple T P X Y Z) := by unfold Triple; infer_i
 variable {n m : Nat} {T : Tests} {inputs : List Nat} {P X Y Z : Reuse.Blocks}
 
 private theorem certified (e : Eligible n m (inputs.map (decode n))) (pts : Points n inputs P)
-    (ok : Triple T P X Y Z) {x y z} (fresh : ¬ Uses (inputs.map (decode n)) z)
-    (u : z ≠ x) (v : z ≠ y) (inc : Includes n x y T)
+    (ok : Triple T P X Y Z) {x y : Lit} {z} (fresh : ¬ Uses (inputs.map (decode n)) z)
+    (u : z ≠ x.1) (v : z ≠ y.1) (inc : Includes n x y T)
     {U} (spare : Spare (inputs.map (decode n)) z U) :
     ThreeWeights (inputs.map (decode n)) (gates x y z ++ U) := by
   obtain ⟨b,h⟩ := spare
@@ -40,25 +39,21 @@ private theorem certified (e : Eligible n m (inputs.map (decode n))) (pts : Poin
   have out : ¬ j < n := fun lt => f (e.active j lt)
   exact ⟨(j,b),l,by simp [assign,setVar,ne,pad,out]⟩
 
-def except (n : Nat) (p : Nat × Nat) := (tests n).filter (· != p)
-
-private theorem includes_except {x y n} {p : Nat × Nat} (ne : p.1 ≠ p.2)
-    (diff : (min x y,max x y) ≠ p) : Includes n x y (except n p) := by
-  constructor
-  · intro i h
-    have d : (i,i) ≠ p := by rintro rfl; contradiction
-    exact List.mem_filter.mpr ⟨(includes_all n x y).1 _ h,by simp [d]⟩
-  · intro a b
-    exact List.mem_filter.mpr ⟨(includes_all n x y).2 a b,by simp [diff]⟩
-
-theorem two_obstruction {Z' p q} (e : Eligible n m (inputs.map (decode n)))
-    (pts : Points n inputs P) (k : p.1 ≠ p.2) (l : q.1 ≠ q.2) (diff : p ≠ q)
-    (a : Triple (except n p) P X Y Z) (b : Triple (except n q) P X Y Z') :
+/-- Test one signed gate at a time. Unused inputs reduce to signed
+projections or constants, already covered by any of these tests. -/
+theorem two_obstruction {X' Y' Z'} (e : Eligible n m (inputs.map (decode n)))
+    (pts : Points n inputs P) (pos : 0 < n)
+    (ok : ∀ x ∈ signs n, ∀ y ∈ signs n,
+      Triple ((x,y) :: axes n) P X Y Z ∨ Triple ((x,y) :: axes n) P X' Y' Z') :
     TwoObstruction (inputs.map (decode n)) := by
   intro x y z f u v U s
-  by_cases hit : (min x y,max x y) = p
-  · exact certified e pts b f u v (includes_except l (hit ▸ diff)) s
-  exact certified e pts a f u v (includes_except k hit) s
+  let clip (l : Lit) : Lit := if l.1 < n then l else (0,true)
+  have fine (l) : clip l ∈ signs n := in_signs (by unfold clip; split; assumption; exact pos)
+  have inc : Includes n x y ((clip x,clip y) :: axes n) :=
+    ⟨List.subset_cons_of_subset _ (List.Subset.refl _),fun a b => by simp [clip,a,b]⟩
+  rcases ok _ (fine x) _ (fine y) with t | t
+  · exact certified e pts t f u v inc s
+  exact certified e pts t f u v inc s
 
 theorem cost_of_two {F k} (e : Eligible n m F) (no : ¬ Prefix.Cheap F (m+6))
     (h : TwoObstruction F) (p : Refutes F k) : m+6 ≤ k := by

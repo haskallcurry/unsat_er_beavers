@@ -68,12 +68,12 @@ theorem subadditive {P} (cross : ∀ i, Split P (fun v => v i)) (C D i) :
         simp only [this,a,↓reduceIte]; omega
   simp only [a,↓reduceIte]; omega
 
-def extend (x y z : Nat) (p : Pair) : Pair :=
-  fun a => setVar (p a) z (p a x || p a y)
+def extend (x y : Lit) (z : Nat) (p : Pair) : Pair :=
+  fun a => setVar (p a) z (litVal (p a) x || litVal (p a) y)
 
 theorem gate {P F} (two : 2 ≤ P.length)
     (one : ∀ C ∈ F, count P C ≤ 1)
-    (cross : ∀ x y, Split P (fun v => v x || v y)) :
+    (cross : ∀ x y, Split P (fun v => litVal v x || litVal v y)) :
     GateWeight F P.length := by
   intro x y z fresh u v
   let Q := P.map (extend x y z)
@@ -90,7 +90,7 @@ theorem gate {P F} (two : 2 ≤ P.length)
         simpa only [eq] using h q a j
     by_cases e : i = z
     · exact lift (cross x y) (by simp [extend,setVar,e])
-    · exact lift (cross i i) (by simp [extend,setVar,e])
+    · exact lift (cross (i,true) (i,true)) (by simp [extend,setVar,e,litVal])
   have alone (C) (c : C ∈ F) : count Q C ≤ 1 := by
     have le : count Q C ≤ count P C := by
       have h (p) : Touch C (extend x y z p) → Touch C p := by

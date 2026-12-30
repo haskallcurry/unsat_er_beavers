@@ -58,9 +58,18 @@ theorem simulate_step {G A B R i} (a : Holds G A) (b : Holds G B)
 private def imageOf (f : Lit → Clause) (C : Clause) : Clause :=
   fun l => ∃ j, C j ∧ f j l
 
+private theorem signed_step {G A B R} {j : Lit} (a : Holds G A) (b : Holds G B)
+    (left : ∀ l, A l → l ≠ j → R l)
+    (right : ∀ l, B l → l ≠ negate j → R l) :
+    ∃ J t, Derive G J t 0 ∧ Holds J R ∧ t ≤ 1 := by
+  obtain ⟨i,p⟩ := j
+  cases p
+  · exact simulate_step b a right left
+  exact simulate_step a b left right
+
 private theorem replay {F G H r} (d : Derive F G r 0) (f : Lit → Clause)
     (base : ∀ C ∈ F, Holds H (imageOf f C))
-    (ok : ∀ i, (∃ j, ∀ b l, f (i,b) l → l = (j,b)) ∨ ∀ l, ¬ f (i,false) l) :
+    (ok : ∀ i, (∃ j : Lit, ∀ b l, f (i,b) l → l = (if b then j else negate j)) ∨ ∀ l, ¬ f (i,false) l) :
     ∃ J a, Derive H J a 0 ∧ (∀ C ∈ G, Holds J (imageOf f C)) ∧ a ≤ r := by
   generalize he : 0 = e at d
   induction d with
@@ -70,11 +79,11 @@ private theorem replay {F G H r} (d : Derive F G r 0) (f : Lit → Clause)
     obtain ⟨J,a,t,s,u⟩ := ih he
     have next : ∃ M j, Derive J M j 0 ∧ Holds M (imageOf f (resolve C D i)) ∧ j ≤ 1 := by
       rcases ok i with ⟨j,p⟩ | p
-      · apply simulate_step (i := j) (s C c) (s D b)
+      · apply signed_step (j := j) (s C c) (s D b)
         · rintro l ⟨x,g,q⟩ ne
-          exact ⟨x,Or.inl ⟨g,by rintro rfl; exact ne (p _ l q)⟩,q⟩
+          exact ⟨x,Or.inl ⟨g,by rintro rfl; exact ne (p true l q)⟩,q⟩
         · rintro l ⟨x,g,q⟩ ne
-          exact ⟨x,Or.inr ⟨g,by rintro rfl; exact ne (p _ l q)⟩,q⟩
+          exact ⟨x,Or.inr ⟨g,by rintro rfl; exact ne (p false l q)⟩,q⟩
       · refine ⟨J,0,.start,(s D b).mono ?_,by decide⟩
         rintro l ⟨x,g,q⟩
         exact ⟨x,Or.inr ⟨g,by rintro rfl; exact p l q⟩,q⟩
@@ -87,7 +96,7 @@ private theorem replay {F G H r} (d : Derive F G r 0) (f : Lit → Clause)
 
 private theorem replay_empty {F G H r} (d : Derive F G r 0) (a : empty ∈ G) (f : Lit → Clause)
     (base : ∀ C ∈ F, Holds H (imageOf f C))
-    (ok : ∀ i, (∃ j, ∀ b l, f (i,b) l → l = (j,b)) ∨ ∀ l, ¬ f (i,false) l) :
+    (ok : ∀ i, (∃ j : Lit, ∀ b l, f (i,b) l → l = (if b then j else negate j)) ∨ ∀ l, ¬ f (i,false) l) :
     Prove H empty r := by
   obtain ⟨J,t,p,h,l⟩ := replay d f base ok
   have eq : imageOf f empty = empty := by funext l; simp [imageOf,empty]
@@ -107,14 +116,14 @@ theorem drop_taut {F G C r} (d : Derive (C :: F) G r 0) (a : empty ∈ G)
     · obtain ⟨i,p,q⟩ := h
       exact Or.inl ⟨i,⟨_,p,rfl⟩,⟨_,q,rfl⟩⟩
     · exact Or.inr ⟨D,m,fun l p => ⟨l,p,rfl⟩⟩
-  · exact fun i => Or.inl ⟨i,fun _ _ e => e.symm⟩
+  · exact fun i => Or.inl ⟨(i,true),by intro b l e; cases b <;> exact e.symm⟩
 
-theorem no_gate {H S G r x y z} (d : Derive S G r 0) (a : empty ∈ G)
-    (sub : S ⊆ gates x y z ++ H) (fresh : ¬ Uses H z) (u : z ≠ x) (v : z ≠ y)
+theorem no_gate {H S G r} {x y : Lit} {z} (d : Derive S G r 0) (a : empty ∈ G)
+    (sub : S ⊆ gates x y z ++ H) (fresh : ¬ Uses H z) (u : z ≠ x.1) (v : z ≠ y.1)
     (no : ¬ Prove H empty r) : (gates x y z).Nodup ∧ gates x y z ⊆ S := by
-  let A := clause [(z,false),(x,true),(y,true)]
-  let X := clause [(z,true),(x,false)]
-  let Y := clause [(z,true),(y,false)]
+  let A := clause [(z,false),x,y]
+  let X := clause [(z,true),negate x]
+  let Y := clause [(z,true),negate y]
   have split (C) (m : C ∈ S) : C = A ∨ C = X ∨ C = Y ∨ C ∈ H := by
     simpa [gates,A,X,Y] using sub m
   have main : A ∈ S := by
@@ -134,45 +143,55 @@ theorem no_gate {H S G r x y z} (d : Derive S G r 0) (a : empty ∈ G)
     · intro i
       by_cases e : i = z
       · exact Or.inr (by simp [f,e])
-      · exact Or.inl ⟨i,by simp [f,e]⟩
-  have both (j : Nat) (hj : j = x ∨ j = y) :
+      · exact Or.inl ⟨(i,true),by intro b; cases b <;> simp [f,e,negate]⟩
+  have taut {C} {j : Lit} (p : C j) (q : C (negate j)) : Holds H C := by
+    obtain ⟨i,b⟩ := j
+    cases b
+    · exact Or.inl ⟨i,q,p⟩
+    exact Or.inl ⟨i,p,q⟩
+  have both (j : Lit) (hj : j = x ∨ j = y) :
       ∃ C ∈ S, (C = X ∧ j ≠ x) ∨ (C = Y ∧ j ≠ y) := by
     apply byContradiction
     intro n
     apply no
-    let f := fun p : Lit => fun l : Lit => l = (if p.1 = z then j else p.1,p.2)
+    let f := fun p : Lit => fun l : Lit => l = if p.1 = z then (if p.2 then j else negate j) else p
     apply replay_empty d a f
     · intro C c
       rcases split C c with h | h | h | m
       · rw [h]
-        left; refine ⟨j,⟨(j,true),?_,?_⟩,⟨(z,false),by simp [A,clause],by simp [f]⟩⟩
-        · rcases hj with rfl | rfl <;> simp [A,clause]
-        · simp [f]
+        have ne : j.1 ≠ z := by rcases hj with rfl | rfl; exact Ne.symm u; exact Ne.symm v
+        exact taut (j := j) ⟨j,by rcases hj with rfl | rfl <;> simp [A,clause],by simp [f,ne]⟩
+          ⟨(z,false),by simp [A,clause],by simp [f]⟩
       · have : j = x := byContradiction fun ne => n ⟨C,c,Or.inl ⟨h,ne⟩⟩
         rw [h]; subst j
-        exact Or.inl ⟨x,⟨(z,true),by simp [X,clause],by simp [f]⟩,
-          ⟨(x,false),by simp [X,clause],by simp [f]⟩⟩
+        exact taut (j := x) ⟨(z,true),by simp [X,clause],by simp [f]⟩
+          ⟨negate x,by simp [X,clause],by simp [f,negate,Ne.symm u]⟩
       · have : j = y := byContradiction fun ne => n ⟨C,c,Or.inr ⟨h,ne⟩⟩
         rw [h]; subst j
-        exact Or.inl ⟨y,⟨(z,true),by simp [Y,clause],by simp [f]⟩,
-          ⟨(y,false),by simp [Y,clause],by simp [f]⟩⟩
+        exact taut (j := y) ⟨(z,true),by simp [Y,clause],by simp [f]⟩
+          ⟨negate y,by simp [Y,clause],by simp [f,negate,Ne.symm v]⟩
       · refine Or.inr ⟨C,m,fun l p => ⟨l,p,?_⟩⟩
         have ne : l.1 ≠ z := fun e => fresh ⟨C,m,l.2,by rw [← e]; exact p⟩
         simp [f,ne]
-    · exact fun i => Or.inl ⟨if i = z then j else i,fun _ _ h => h⟩
+    · exact fun i => Or.inl ⟨if i = z then j else (i,true),by intro b; cases b <;> simp [f,negate]; grind⟩
   obtain ⟨_,c,h⟩ := both x (Or.inl rfl)
   obtain ⟨_,b,g⟩ := both y (Or.inr rfl)
   simp at h g
   obtain ⟨rfl,ne⟩ := h
   obtain ⟨rfl,_⟩ := g
-  have ax : A ≠ X := fun e => by have := congrFun e (z,false); simp [A,X,clause,u] at this
-  have ay : A ≠ Y := fun e => by have := congrFun e (z,false); simp [A,Y,clause,v] at this
-  have xy : X ≠ Y := fun e => by have := congrFun e (x,false); simp [X,Y,clause,ne] at this
+  have ax : A ≠ X := fun e => by have := congrFun e (z,false); simp [A,X,clause,u,negate] at this
+  have ay : A ≠ Y := fun e => by have := congrFun e (z,false); simp [A,Y,clause,v,negate] at this
+  have xy : X ≠ Y := by
+    intro e
+    have m : Y (negate x) := e ▸ (show X (negate x) by simp [X,clause])
+    have h : negate x = negate y := (show negate x = (z,true) ∨ negate x = negate y by
+      simpa [Y,clause] using m).resolve_left (fun w => u (Prod.mk.inj w.symm).1)
+    exact ne (by simpa using congrArg negate h)
   change [A,X,Y].Nodup ∧ [A,X,Y] ⊆ S
   simp [ax,ay,xy,main,b,c]
 
 theorem last_gate {F G r e} (d : Derive F G r (e+1)) :
-    ∃ H a b x y z, Derive F H a e ∧ ¬ Uses H z ∧ z ≠ x ∧ z ≠ y ∧
+    ∃ H a b, ∃ x y : Lit, ∃ z, Derive F H a e ∧ ¬ Uses H z ∧ z ≠ x.1 ∧ z ≠ y.1 ∧
       Derive (gates x y z ++ H) G b 0 ∧ r = a+b := by
   generalize he : e+1 = t at d
   induction d with
@@ -277,7 +296,7 @@ theorem extra {F W G r e} (h : Packing F W) (d : Derive F G r e)
     have unsat : Unsat A := by
       intro a ha
       obtain ⟨w,g⟩ := r a ha
-      apply sound (F := S) (k := t) ⟨_,_,_,p,m,by omega⟩ (setVar w z (w x || w y))
+      apply sound (F := S) (k := t) ⟨_,_,_,p,m,by omega⟩ (setVar w z (litVal w x || litVal w y))
       intro C c
       rcases List.mem_append.mp (sub c) with i | i
       · exact sat_gates w u v C i

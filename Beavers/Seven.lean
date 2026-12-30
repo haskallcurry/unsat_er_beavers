@@ -31,6 +31,6 @@ private theorem searched : Prefix.test 4 db7 samples7.length db6 samples6.length
 
 theorem lower : 8 ≤ B 4 7 :=
   Prefix.certify good7 good6 searched (by decide +kernel) (by decide +kernel)
-    rfl (by decide) (by decide) (Or.inl (by decide))
+    rfl (by decide) (by decide) (by decide)
 
 end Beavers.Certificate.Seven

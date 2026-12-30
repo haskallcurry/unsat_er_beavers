@@ -26,16 +26,16 @@ inductive Count (F : CNF) : List Assignment → Nat → Prop where
   | cons {V k v j} : Count F V k → Cost F v V j → Count F (v :: V) (k+j)
 
 variable {F : CNF} {v : Assignment} {V : List Assignment} {L : List Nat}
-  {k x y z : Nat} {C D R : Clause}
+  {k z : Nat} {x y : Lit} {C D R : Clause}
 
-private def extend (x y z : Nat) (v : Assignment) := setVar v z (v x || v y)
+private def extend (x y : Lit) (z : Nat) (v : Assignment) := setVar v z (litVal v x || litVal v y)
 
 theorem Common.unchanged (h : Common F v L) (f : ¬ Uses F z)
     {i} (m : i ∈ L) (w : Assignment) : extend x y z w i = w i := by
   have ne : i ≠ z := fun e => f (e ▸ h.active i m)
   simp [extend,setVar,ne]
 
-theorem Common.gate (h : Common F v L) (f : ¬ Uses F z) (u : z ≠ x) (t : z ≠ y) :
+theorem Common.gate (h : Common F v L) (f : ¬ Uses F z) (u : z ≠ x.1) (t : z ≠ y.1) :
     Common (gates x y z ++ F) (extend x y z v) L := by
   refine ⟨h.nd,?_,?_⟩
   · intro i m
@@ -47,7 +47,7 @@ theorem Common.gate (h : Common F v L) (f : ¬ Uses F z) (u : z ≠ x) (t : z �
   rw [h.unchanged f a]
   exact h.all E j (fun sat => n (sat_set sat (fun d e => f ⟨_,j,d,e⟩))) i a
 
-private theorem Count.gate (h : Count F V k) (f : ¬ Uses F z) (u : z ≠ x) (t : z ≠ y) :
+private theorem Count.gate (h : Count F V k) (f : ¬ Uses F z) (u : z ≠ x.1) (t : z ≠ y.1) :
     Count (gates x y z ++ F) (V.map (extend x y z)) k := by
   induction h with
   | nil => exact .nil

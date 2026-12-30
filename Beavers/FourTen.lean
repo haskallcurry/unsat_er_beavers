@@ -35,6 +35,6 @@ private theorem searched : Prefix.test 4 db10 samples10.length db9 samples9.leng
 
 theorem lower : 11 ≤ B 4 10 :=
   Prefix.certify good10 good9 searched (by decide +kernel) (by decide +kernel)
-    rfl (by decide) (by decide) (Or.inl (by decide))
+    rfl (by decide) (by decide) (by decide)
 
 end Beavers.Certificate.FourTen

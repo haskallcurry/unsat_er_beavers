@@ -13,7 +13,7 @@ def FreeGates (F G : CNF) (w : Clause → Nat) :=
   Weight F w ∧ ∀ C ∈ G, w C = 0
 
 def Obstruction (F : CNF) (m : Nat) :=
-  ∀ x y z, ¬ Uses F z → z ≠ x → z ≠ y →
+  ∀ (x y : Lit) (z : Nat), ¬ Uses F z → z ≠ x.1 → z ≠ y.1 →
     ∀ R, ∃ w v, FreeGates F (gates x y z) w ∧ FreeGates F (gates x y z) v ∧
       v R = 0 ∧ m < w R + v empty
 
@@ -42,7 +42,7 @@ private theorem extend {F H e C} (d : Derive F H 0 e)
   | res => contradiction
   | ext x y z _ fresh u v ih =>
     obtain ⟨b,t⟩ := ih he
-    refine ⟨setVar b z (b x || b y),fun D m ne => ?_⟩
+    refine ⟨setVar b z (litVal b x || litVal b y),fun D m ne => ?_⟩
     rcases List.mem_append.mp m with g | g
     · exact sat_gates b u v D g
     · exact sat_set (t D g ne) (fun i a => fresh ⟨D,g,i,a⟩)
@@ -64,8 +64,8 @@ theorem sum_bound {F G S w} (nd : S.Nodup) (s : S ⊆ G ++ F) (h : FreeGates F G
     · have := h.1.1 C hit; simp [hit]; omega
     · simp [hit,h.2 C ((List.mem_append.mp c).resolve_right hit)]; omega
 
-private theorem obstruct {F S x y z r} (h : Obstruction F F.length) (f : ¬ Uses F z)
-    (u : z ≠ x) (v : z ≠ y) (nd : S.Nodup) (s : S ⊆ gates x y z ++ F)
+private theorem obstruct {F S} {x y : Lit} {z r} (h : Obstruction F F.length) (f : ¬ Uses F z)
+    (u : z ≠ x.1) (v : z ≠ y.1) (nd : S.Nodup) (s : S ⊆ gates x y z ++ F)
     (tr : Trace [empty] S r) (near : 1 + r ≤ S.length + 1) : False := by
   rcases tr.near near with single | ⟨R,shared⟩
   · obtain ⟨w,j,a,_,zero,lt⟩ := h x y z f u v empty
@@ -85,7 +85,7 @@ all three clauses of its last gate. Earlier gates may be used partially. -/
 theorem ordinary_or_last {F n} (f : Hard F n)
     {G r e} (d : Derive F G r e) (a : empty ∈ G) :
     (∃ J t, Derive F J t 0 ∧ empty ∈ J ∧ t ≤ r) ∨
-    ∃ H j x y z S k, Derive F H 0 j ∧ ¬ Uses H z ∧ z ≠ x ∧ z ≠ y ∧
+    ∃ H j, ∃ x y : Lit, ∃ z S k, Derive F H 0 j ∧ ¬ Uses H z ∧ z ≠ x.1 ∧ z ≠ y.1 ∧
       S.Nodup ∧ S ⊆ gates x y z ++ H ∧ Trace [empty] S k ∧
       (gates x y z ++ F).Nodup ∧ gates x y z ++ F ⊆ S ∧ k ≤ r ∧ j < e := by
   induction e generalizing G r with
@@ -140,7 +140,7 @@ ordinary part can merge at most one pair of requests. -/
 theorem ordinary_or_trace {F n} (f : Hard F n)
     {G r e} (d : Derive F G r e) (a : empty ∈ G) (l : r + e < F.length + 5) :
     (∃ J t, Derive F J t 0 ∧ empty ∈ J ∧ t ≤ r) ∨
-    ∃ x y z S k, ¬ Uses F z ∧ z ≠ x ∧ z ≠ y ∧
+    ∃ x y : Lit, ∃ z S k, ¬ Uses F z ∧ z ≠ x.1 ∧ z ≠ y.1 ∧
       S.Nodup ∧ S ⊆ gates x y z ++ F ∧ Trace [empty] S k ∧
       F.length + 3 ≤ S.length ∧ k ≤ r ∧ 1 ≤ e := by
   rcases ordinary_or_last f d a with yes | ⟨H,j,x,y,z,S,k,pr,fr,u,v,nd,s,tr,uniq,sub,le,lt⟩

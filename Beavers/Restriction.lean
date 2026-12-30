@@ -1,39 +1,44 @@
 import Beavers.Budget
 
-/-! Set some variables to true. A marked clause is satisfied by the restriction.
+/-! Fix some variables to either truth value. A marked clause is satisfied by the restriction.
 We track two costs simultaneously. Resolutions with no marked parent
 suffice for the restricted formula. The other resolutions pay for the
 marked inputs that the original proof needs. -/
 namespace Beavers.Restriction
 open Classical
 
-def Mark (v : Assignment) (C : Clause) := ∃ i, v i = true ∧ C (i,true)
-noncomputable def marked (v : Assignment) (L : CNF) := L.filter fun C => decide (Mark v C)
+abbrev Partial := Nat → Option Bool
+def On (v : Partial) (l : Lit) := v l.1 = some l.2
+def Mark (v : Partial) (C : Clause) := ∃ l, On v l ∧ C l
+noncomputable def marked (v : Partial) (L : CNF) := L.filter fun C => decide (Mark v C)
 
 @[simp] theorem mem_marked {C v L} : C ∈ marked v L ↔ C ∈ L ∧ Mark v C := by
   simp [marked]
 
-def Supports (F G : CNF) (v w : Assignment) (t : Nat) :=
+def Supports (F G : CNF) (v w : Partial) (t : Nat) :=
   ∀ L : CNF, L ⊆ G → ∃ S : CNF, S ⊆ F ∧
     (marked v S).length ≤ (marked w L).length + t ∧
     ∀ a, Models a S → ∃ b, Models b L
 
-def Sim (G H : CNF) (w : Assignment) :=
+def Sim (G H : CNF) (w : Partial) :=
   (∀ i, Uses H i → Uses G i) ∧
-  ∀ C ∈ G, ¬ Mark w C → ∃ D ∈ H, ∀ l, D l → C l ∧ w l.1 = false
+  ∀ C ∈ G, ¬ Mark w C → ∃ D ∈ H, ∀ l, D l → C l ∧ w l.1 = none
 
-private theorem mark_right {w D} (C i) (h : Mark w D) : Mark w (resolve C D i) := by
+private theorem mark_right {w D i} (C) (n : ¬ Mark w (resolve C D i)) (h : Mark w D) :
+    w i = some false := by
   obtain ⟨j,a,p⟩ := h
-  exact ⟨j,a,Or.inr ⟨p,by simp⟩⟩
+  by_cases eq : j = (i,false)
+  · subst j; exact a
+  exact False.elim (n ⟨j,a,Or.inr ⟨p,eq⟩⟩)
 
 private theorem mark_left {w C i} (D) (n : ¬ Mark w (resolve C D i)) (h : Mark w C) :
-    w i = true := by
+    w i = some true := by
   obtain ⟨j,a,p⟩ := h
-  by_cases eq : j = i
-  · exact eq ▸ a
-  exact False.elim (n ⟨j,a,Or.inl ⟨p,by simp [eq]⟩⟩)
+  by_cases eq : j = (i,true)
+  · subst j; exact a
+  exact False.elim (n ⟨j,a,Or.inl ⟨p,eq⟩⟩)
 
-noncomputable def fee (w : Assignment) (C D : Clause) : Nat :=
+noncomputable def fee (w : Partial) (C D : Clause) : Nat :=
   if Mark w C ∨ Mark w D then 1 else 0
 
 private theorem accounting {C D : Clause} {i w L} (a : resolve C D i ∈ L) :
@@ -56,8 +61,16 @@ private theorem accounting {C D : Clause} {i w L} (a : resolve C D i ∈ L) :
     by_cases h : Mark w E <;> simp [marked,h]
   rw [aux,aux]
   by_cases d : Mark w D
-  · have := lt (mark_right C i d)
-    simp [fee,d]; split <;> omega
+  · by_cases c : Mark w C
+    · have h : Mark w R := by
+        apply byContradiction
+        intro n
+        have a := mark_left D n c
+        have b := mark_right C n d
+        rw [a] at b; contradiction
+      have := lt h
+      simp [fee,c,d]; omega
+    simp [fee,c,d]; omega
   · by_cases c : Mark w C <;> simp [fee,d,c] <;> omega
 
 theorem Supports.res {F G v w t C D i} (s : Supports F G v w t) (c : C ∈ G) (d : D ∈ G) :
@@ -84,7 +97,15 @@ theorem Supports.res {F G v w t C D i} (s : Supports F G v w t) (c : C ∈ G) (d
       exact (List.mem_cons.mp (sub a)).resolve_left (by rintro rfl; exact hr a))
     exact ⟨S,j,by omega,f⟩
 
-def update (w : Assignment) (x y z : Nat) := setVar w z (w x || w y)
+noncomputable def forced (w : Partial) (x y : Lit) : Option Bool :=
+  if On w x ∨ On w y then some true else
+  if On w (negate x) ∧ On w (negate y) then some false else none
+
+noncomputable def update (w : Partial) (x y : Lit) (z : Nat) : Partial :=
+  fun i => if i = z then forced w x y else w i
+
+private theorem update_on {w x y} {l : Lit} {z} (ne : l.1 ≠ z) :
+    On (update w x y z) l ↔ On w l := by simp [On,update,ne]
 
 private theorem filter_mono {p q : Clause → Bool} {L : CNF} (h : ∀ C, p C → q C) :
     (L.filter p).Sublist (L.filter q) := by
@@ -95,8 +116,8 @@ private theorem filter_mono {p q : Clause → Bool} {L : CNF} (h : ∀ C, p C �
     · simp [h C a]
   rw [eq]; exact List.filter_sublist
 
-theorem Supports.ext {F G v w t x y z} (s : Supports F G v w t)
-    (fresh : ¬ Uses G z) (u : z ≠ x) (q : z ≠ y) :
+theorem Supports.ext {F G v w t} {x y : Lit} {z} (s : Supports F G v w t)
+    (fresh : ¬ Uses G z) (u : z ≠ x.1) (q : z ≠ y.1) :
     Supports F (gates x y z ++ G) v (update w x y z) t := by
   intro L sub
   let T := L.filter (fun C => decide (C ∈ G))
@@ -109,11 +130,11 @@ theorem Supports.ext {F G v w t x y z} (s : Supports F G v w t)
     intro C h
     simp at h
     obtain ⟨⟨i,e,p⟩,c⟩ := h
-    have ne : i ≠ z := by rintro rfl; exact fresh ⟨C,c,true,p⟩
-    exact decide_eq_true ⟨i,by simp [update,setVar,ne,e],p⟩
+    have ne : i.1 ≠ z := fun eq => fresh ⟨C,c,i.2,by rw [← eq]; exact p⟩
+    exact decide_eq_true ⟨i,(update_on ne).mpr e,p⟩
   refine ⟨S,j,by omega,fun a ha => ?_⟩
   obtain ⟨b,m⟩ := f a ha
-  refine ⟨update b x y z,fun C c => ?_⟩
+  refine ⟨setVar b z (litVal b x || litVal b y),fun C c => ?_⟩
   rcases List.mem_append.mp (sub c) with g | g
   · exact sat_gates b u q C g
   · exact sat_set (m C (by simp [T,c,g])) (fun r h => fresh ⟨C,g,r,h⟩)
@@ -121,7 +142,7 @@ theorem Supports.ext {F G v w t x y z} (s : Supports F G v w t)
 theorem Sim.res {G H w C D i} (s : Sim G H w) (c : C ∈ G) (d : D ∈ G) :
     ∃ J k, Derive H J k 0 ∧ Sim (resolve C D i :: G) J w ∧ k + fee w C D ≤ 1 := by
   let R := resolve C D i
-  have keep (h : ¬ Mark w R → ∃ E ∈ H, ∀ l, E l → R l ∧ w l.1 = false) :
+  have keep (h : ¬ Mark w R → ∃ E ∈ H, ∀ l, E l → R l ∧ w l.1 = none) :
       Sim (R :: G) H w := by
     constructor
     · intro j a
@@ -134,10 +155,18 @@ theorem Sim.res {G H w C D i} (s : Sim G H w) (c : C ∈ G) (d : D ∈ G) :
   have le : 0 + fee w C D ≤ 1 := by unfold fee; split <;> decide
   by_cases red : Mark w R
   · exact ⟨H,0,.start,keep (fun n => False.elim (n red)),le⟩
-  have nd : ¬ Mark w D := fun h => red (mark_right C i h)
+  by_cases nd : Mark w D
+  · have wi := mark_right C red nd
+    have nc : ¬ Mark w C := fun a => by have := mark_left D red a; rw [wi] at this; contradiction
+    obtain ⟨X,x,a⟩ := s.2 C c nc
+    have px : ¬ X (i,true) := fun p => by
+      have m : w i = none := (a _ p).2
+      rw [wi] at m; contradiction
+    exact ⟨H,0,.start,keep (fun _ => ⟨X,x,fun l h =>
+      ⟨Or.inl ⟨(a l h).1,by rintro rfl; contradiction⟩,(a l h).2⟩⟩),le⟩
   obtain ⟨Y,y,b⟩ := s.2 D d nd
   by_cases py : Y (i,false)
-  · have wi : w i = false := (b _ py).2
+  · have wi : w i = none := (b _ py).2
     have nc : ¬ Mark w C := fun a => by have := mark_left D red a; simp_all
     obtain ⟨X,x,a⟩ := s.2 C c nc
     by_cases px : X (i,true)
@@ -163,50 +192,115 @@ theorem Sim.res {G H w C D i} (s : Sim G H w) (c : C ∈ G) (d : D ∈ G) :
   · exact ⟨H,0,.start,keep (fun _ => ⟨Y,y,fun l h =>
       ⟨Or.inr ⟨(b l h).1,by rintro rfl; contradiction⟩,(b l h).2⟩⟩),le⟩
 
-theorem Sim.ext {G H w x y z} (s : Sim G H w) (fresh : ¬ Uses G z) (u : z ≠ x) (q : z ≠ y) :
+private theorem free {w x} (p : ¬ On w x) (q : ¬ On w (negate x)) : w x.1 = none := by
+  cases h : w x.1 with
+  | none => rfl
+  | some b =>
+    by_cases eq : b = x.2
+    · exact False.elim (p (h.trans (congrArg some eq)))
+    exact False.elim (q (h.trans (congrArg some (Bool.eq_not_of_ne eq))))
+
+/-- With one input fixed false, the other input can be copied by
+using it twice. A forced gate needs no introduction. -/
+theorem Sim.ext {G H w} {x y : Lit} {z} (s : Sim G H w) (fresh : ¬ Uses G z) (u : z ≠ x.1) (q : z ≠ y.1) :
     ∃ J k, Derive H J 0 k ∧ Sim (gates x y z ++ G) J (update w x y z) ∧ k ≤ 1 := by
   let v := update w x y z
   have same {C} (c : C ∈ G) {l} (p : C l) : v l.1 = w l.1 := by
     have ne : l.1 ≠ z := fun eq => fresh ⟨C,c,l.2,by rw [← eq]; exact p⟩
-    simp [v,update,setVar,ne]
+    simp [v,update,ne]
   have old {C} (c : C ∈ G) (n : ¬ Mark v C) :
-      ∃ D ∈ H, ∀ l, D l → C l ∧ v l.1 = false := by
+      ∃ D ∈ H, ∀ l, D l → C l ∧ v l.1 = none := by
     have h : ¬ Mark w C := by
       rintro ⟨i,a,b⟩
       exact n ⟨i,(same c b).trans a,b⟩
     obtain ⟨D,d,t⟩ := s.2 C c h
     exact ⟨D,d,fun l p => ⟨(t l p).1,(same c (t l p).1).trans (t l p).2⟩⟩
-  by_cases a : (w x || w y) = true
-  · refine ⟨H,0,.start,⟨?_,?_⟩,by decide⟩
+  have fixed (all : ∀ C ∈ gates x y z, Mark v C) :
+      ∃ J k, Derive H J 0 k ∧ Sim (gates x y z ++ G) J v ∧ k ≤ 1 := by
+    refine ⟨H,0,.start,⟨?_,?_⟩,by decide⟩
     · intro i p
       obtain ⟨C,c,h⟩ := s.1 i p
       exact ⟨C,List.mem_append_right _ c,h⟩
-    · intro C c no
-      rcases List.mem_append.mp c with g | g
-      · exfalso; apply no
+    intro C c no
+    rcases List.mem_append.mp c with g | g
+    · exact False.elim (no (all _ g))
+    exact old g no
+  by_cases a : On w x ∨ On w y
+  · apply fixed
+    intro C c
+    have vz : On v (z,true) := by change v z = some true; simp [v,update,forced,a]
+    simp [gates] at c
+    rcases c with rfl | rfl | rfl
+    · rcases a with h | h
+      · exact ⟨x,(update_on (Ne.symm u)).mpr h,by simp [clause]⟩
+      exact ⟨y,(update_on (Ne.symm q)).mpr h,by simp [clause]⟩
+    · exact ⟨_,vz,by simp [clause]⟩
+    exact ⟨_,vz,by simp [clause]⟩
+  have nx := (not_or.mp a).1
+  have ny := (not_or.mp a).2
+  have ox : On w (negate x) → On v (negate x) :=
+    (update_on (l := negate x) (Ne.symm u)).mpr
+  have oy : On w (negate y) → On v (negate y) :=
+    (update_on (l := negate y) (Ne.symm q)).mpr
+  by_cases b : On w (negate x) ∧ On w (negate y)
+  · apply fixed
+    intro C c
+    have vz : On v (z,false) := by change v z = some false; simp [v,update,forced,a,b]
+    simp [gates] at c
+    rcases c with rfl | rfl | rfl
+    · exact ⟨_,vz,by simp [clause]⟩
+    · exact ⟨_,ox b.1,by simp [clause]⟩
+    exact ⟨_,oy b.2,by simp [clause]⟩
+  let X := if On w (negate x) then y else x
+  let Y := if On w (negate y) then x else y
+  have gx : X = x ∨ X = y := by unfold X; split <;> simp
+  have gy : Y = x ∨ Y = y := by unfold Y; split <;> simp
+  have ux : z ≠ X.1 := gx.elim (fun h => h.symm ▸ u) (fun h => h.symm ▸ q)
+  have uy : z ≠ Y.1 := gy.elim (fun h => h.symm ▸ u) (fun h => h.symm ▸ q)
+  have vx : v X.1 = none := by
+    simp only [v,update,Ne.symm ux,↓reduceIte]
+    unfold X; split
+    · exact free ny (fun j => b ⟨by assumption,j⟩)
+    exact free nx (by assumption)
+  have vy : v Y.1 = none := by
+    simp only [v,update,Ne.symm uy,↓reduceIte]
+    unfold Y; split
+    · exact free nx (fun j => b ⟨j,by assumption⟩)
+    exact free ny (by assumption)
+  have vz : v z = none := by simp [v,update,forced,a,b]
+  refine ⟨_,_,Derive.start.ext X Y z (fun h => fresh (s.1 _ h)) ux uy,⟨?_,?_⟩,by decide⟩
+  · rintro i ⟨C,c,t,h⟩
+    rcases List.mem_append.mp c with g | g
+    · have used : i = z ∨ i = x.1 ∨ i = y.1 := by
         simp [gates] at g
-        rcases g with rfl | rfl | rfl
-        · rcases Bool.or_eq_true_iff.mp a with h | h
-          · exact ⟨x,by simp [update,setVar,Ne.symm u,h],by simp [clause]⟩
-          · exact ⟨y,by simp [update,setVar,Ne.symm q,h],by simp [clause]⟩
-        · exact ⟨z,by simp [update,setVar,a],by simp [clause]⟩
-        · exact ⟨z,by simp [update,setVar,a],by simp [clause]⟩
-      · exact old g no
-  · refine ⟨_,_,Derive.start.ext x y z (fun h => fresh (s.1 _ h)) u q,⟨?_,?_⟩,by decide⟩
-    · rintro i ⟨C,c,t,h⟩
-      rcases List.mem_append.mp c with g | g
-      · exact ⟨C,List.mem_append_left _ g,t,h⟩
-      · obtain ⟨D,d,p⟩ := s.1 i ⟨C,g,t,h⟩
-        exact ⟨D,List.mem_append_right _ d,p⟩
-    · intro C c no
-      rcases List.mem_append.mp c with g | g
-      · refine ⟨C,List.mem_append_left _ g,fun l p => ⟨p,?_⟩⟩
-        simp [gates] at g
-        simp at a
-        rcases g with rfl | rfl | rfl <;> simp [clause] at p <;>
-          simp [update,setVar,a] <;> grind
-      · obtain ⟨D,d,h⟩ := old g no
-        exact ⟨D,List.mem_append_right _ d,h⟩
+        rcases g with rfl | rfl | rfl <;> simp [clause,negate] at h <;> grind
+      rcases used with rfl | rfl | rfl
+      · exact ⟨_,List.mem_append_left _ List.mem_cons_self,false,by simp [clause]⟩
+      · exact ⟨_,List.mem_append_left _ List.mem_cons_self,x.2,by simp [clause]⟩
+      exact ⟨_,List.mem_append_left _ List.mem_cons_self,y.2,by simp [clause]⟩
+    obtain ⟨D,d,p⟩ := s.1 i ⟨C,g,t,h⟩
+    exact ⟨D,List.mem_append_right _ d,p⟩
+  intro C c no
+  rcases List.mem_append.mp c with g | g
+  · simp [gates] at g
+    rcases g with rfl | rfl | rfl
+    · refine ⟨clause [(z,false),X,Y],List.mem_append_left _ List.mem_cons_self,?_⟩
+      intro l p; simp [clause] at p ⊢
+      rcases p with rfl | rfl | rfl <;> grind
+    · have eq : X = x := ite_eq_right (fun h => no ⟨_,ox h,by simp [clause]⟩)
+      refine ⟨clause [(z,true),negate X],List.mem_append_left _ (by simp [gates]),?_⟩
+      intro l p; simp [clause] at p
+      rcases p with rfl | rfl
+      · exact ⟨by simp [clause],vz⟩
+      exact ⟨by simp [clause,eq],vx⟩
+    have eq : Y = y := ite_eq_right (fun h => no ⟨_,oy h,by simp [clause]⟩)
+    refine ⟨clause [(z,true),negate Y],List.mem_append_left _ (by simp [gates]),?_⟩
+    intro l p; simp [clause] at p
+    rcases p with rfl | rfl
+    · exact ⟨by simp [clause],vz⟩
+    exact ⟨by simp [clause,eq],vy⟩
+  obtain ⟨D,d,h⟩ := old g no
+  exact ⟨D,List.mem_append_right _ d,h⟩
 
 theorem simulate {F G H r e v} (d : Derive F G r e) (s : Sim F H v) :
     ∃ J w a b t, Derive H J a b ∧ Sim G J w ∧ Supports F G v w t ∧ a+b+t ≤ r+e := by
@@ -239,7 +333,7 @@ theorem restrict {F H v k} (p : Refutes F k) (s : Sim F H v) :
   subst C
   exact ⟨S,sub,n,i+b,⟨J,i,b,q,c,by omega⟩,by unfold marked; omega⟩
 
-def selector (n : Nat) : Assignment := fun i => decide (i = n)
+def selector (n : Nat) : Partial := fun i => if i = n then some true else none
 
 theorem join_sim {F H : CNF} {n} (b : Bounded H n) : Sim (join n F H) H (selector n) := by
   constructor
@@ -248,7 +342,7 @@ theorem join_sim {F H : CNF} {n} (b : Bounded H n) : Sim (join n F H) H (selecto
   · intro C c no
     rcases List.mem_append.mp c with m | m
     · obtain ⟨D,_,rfl⟩ := List.mem_map.mp m
-      exact False.elim (no ⟨n,by simp [selector],Or.inl rfl⟩)
+      exact False.elim (no ⟨(n,true),by simp [On,selector],Or.inl rfl⟩)
     · obtain ⟨D,d,rfl⟩ := List.mem_map.mp m
       refine ⟨D,d,?_⟩
       rintro ⟨i,t⟩ p
@@ -261,7 +355,7 @@ theorem joined_cost {F H n j k} (f : Hard F n) (b : Bounded H n) (h : Minimum H 
   have sub : F.map (add (n,true)) ⊆ marked (selector n) S := by
     intro C c
     obtain ⟨D,d,rfl⟩ := List.mem_map.mp c
-    refine mem_marked.mpr ⟨?_,n,by simp [selector],Or.inl rfl⟩
+    refine mem_marked.mpr ⟨?_,(n,true),by simp [On,selector],Or.inl rfl⟩
     apply byContradiction
     intro ne
     obtain ⟨v,m⟩ := f.essential D d

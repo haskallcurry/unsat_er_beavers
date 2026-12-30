@@ -131,7 +131,7 @@ theorem resolutions (t : Tariff F N n row price)
       rw [Nat.succ_mul]; omega
     | ext x y z prior f p q ih =>
       obtain ⟨u,L,h,b⟩ := ih
-      refine ⟨fun a => setVar (u a) z (u a x || u a y),L,?_,b⟩
+      refine ⟨fun a => setVar (u a) z (litVal (u a) x || litVal (u a) y),L,?_,b⟩
       intro a m
       obtain ⟨j,l,w⟩ := h a m
       refine ⟨j.gate f p q,l,?_⟩

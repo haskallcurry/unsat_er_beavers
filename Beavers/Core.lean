@@ -20,9 +20,18 @@ def resolve (C D : Clause) (i : Nat) : Clause :=
 
 def clause (ls : List Lit) : Clause := fun l => l ∈ ls
 
-def gates (x y z : Nat) : CNF :=
-  [clause [(z,false),(x,true),(y,true)],
-   clause [(z,true),(x,false)], clause [(z,true),(y,false)]]
+def negate (l : Lit) : Lit := (l.1,!l.2)
+def litVal (v : Assignment) (l : Lit) : Bool := v l.1 == l.2
+
+@[simp] theorem negate_negate (l : Lit) : negate (negate l) = l := by simp [negate]
+@[simp] theorem litVal_negate (v : Assignment) (l : Lit) :
+    litVal v (negate l) = !(litVal v l) := by
+  cases h : v l.1 <;> cases b : l.2 <;> simp [litVal,negate,h,b]
+
+/-- A fresh variable names the disjunction of two signed literals. -/
+def gates (x y : Lit) (z : Nat) : CNF :=
+  [clause [(z,false),x,y],
+   clause [(z,true),negate x], clause [(z,true),negate y]]
 
 /-- The two indices count resolutions and introductions separately. -/
 inductive Derive (F : CNF) : CNF → Nat → Nat → Prop
@@ -30,8 +39,8 @@ inductive Derive (F : CNF) : CNF → Nat → Nat → Prop
   | res {G r e C D i} : Derive F G r e →
       C ∈ G → D ∈ G → C (i,true) → D (i,false) →
       Derive F (resolve C D i :: G) (r+1) e
-  | ext {G r e} (x y z : Nat) : Derive F G r e →
-      ¬ Uses G z → z ≠ x → z ≠ y →
+  | ext {G r e} (x y : Lit) (z : Nat) : Derive F G r e →
+      ¬ Uses G z → z ≠ x.1 → z ≠ y.1 →
       Derive F (gates x y z ++ G) r (e+1)
 
 def Refutes (F : CNF) (k : Nat) :=
@@ -69,13 +78,22 @@ theorem sat_resolve {v C D} (i : Nat) (c : Sat v C) (d : Sat v D) :
     obtain ⟨l,p,q⟩ := d
     exact ⟨l,Or.inr ⟨p,by rintro rfl; simp [h] at q⟩,q⟩
 
-theorem sat_gates (v : Assignment) {x y z : Nat} (u : z ≠ x) (w : z ≠ y) :
-    Models (setVar v z (v x || v y)) (gates x y z) := by
+theorem sat_gates (v : Assignment) {x y : Lit} {z : Nat} (u : z ≠ x.1) (w : z ≠ y.1) :
+    Models (setVar v z (litVal v x || litVal v y)) (gates x y z) := by
   intro C h
   simp [gates] at h
-  rcases h with rfl | rfl | rfl <;>
-    cases hx : v x <;> cases hy : v y <;>
-    simp [Sat,clause,setVar,Ne.symm u,Ne.symm w,hx,hy]
+  rcases h with rfl | rfl | rfl
+  · by_cases a : v x.1 = x.2
+    · exact ⟨x,by simp [clause],by simp [setVar,Ne.symm u,a]⟩
+    by_cases b : v y.1 = y.2
+    · exact ⟨y,by simp [clause],by simp [setVar,Ne.symm w,b]⟩
+    exact ⟨(z,false),by simp [clause],by simp [setVar,litVal,a,b]⟩
+  · by_cases a : v x.1 = x.2
+    · exact ⟨(z,true),by simp [clause],by simp [setVar,litVal,a]⟩
+    exact ⟨negate x,by simp [clause],by simp [setVar,negate,Ne.symm u,Bool.eq_not_of_ne a]⟩
+  · by_cases b : v y.1 = y.2
+    · exact ⟨(z,true),by simp [clause],by simp [setVar,litVal,b]⟩
+    exact ⟨negate y,by simp [clause],by simp [setVar,negate,Ne.symm w,Bool.eq_not_of_ne b]⟩
 
 /-- A requested list of final lines can be supported by at most one extra
 input per resolution. Introductions can always be satisfied by extending v. -/
@@ -117,7 +135,7 @@ theorem Derive.support {F G r e} (d : Derive F G r e) (L : CNF) (sub : L ⊆ G) 
     have lt : T.length ≤ L.length := List.length_filter_le ..
     refine ⟨S,s,by omega,fun v hv => ?_⟩
     obtain ⟨a,m⟩ := f v hv
-    refine ⟨setVar a z (a x || a y),fun C c => ?_⟩
+    refine ⟨setVar a z (litVal a x || litVal a y),fun C c => ?_⟩
     rcases List.mem_append.mp (sub c) with g | g
     · exact sat_gates a u w C g
     · exact sat_set (m C (by simp [T,c,g])) (fun b h => fresh ⟨C,g,b,h⟩)

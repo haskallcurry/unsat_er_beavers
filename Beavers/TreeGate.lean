@@ -13,14 +13,14 @@ at each line containing ¬z. -/
 namespace Beavers.TreeGate
 open Classical
 
-def pair (x y : Nat) : Clause := fun l => l = (x,true) ∨ l = (y,true)
+def pair (x y : Lit) : Clause := fun l => l = x ∨ l = y
 
 def union (A B : Clause) : Clause := fun l => A l ∨ B l
 
-def image (x y z : Nat) (A C : Clause) : Clause :=
+def image (x y : Lit) (z : Nat) (A C : Clause) : Clause :=
   fun l => A l ∨ (C l ∧ l.1 ≠ z) ∨ (C (z,true) ∧ pair x y l)
 
-structure Mode (F : CNF) (x y : Nat) where
+structure Mode (F : CNF) (x y : Lit) where
   body : Clause
   credit : Clause → Nat
   cap : Nat
@@ -29,9 +29,9 @@ structure Mode (F : CNF) (x y : Nat) where
     ∃ J r, Derive G J r 0 ∧ Holds J (union A body) ∧
       r ≤ fee (union A (pair x y)) + credit A
 
-variable {F : CNF} {x y z : Nat} {C D : Clause} {s t : Nat}
+variable {F : CNF} {x y : Lit} {z : Nat} {C D : Clause} {s t : Nat}
 
-noncomputable def base (F : CNF) (x y : Nat) : Mode F x y where
+noncomputable def base (F : CNF) (x y : Lit) : Mode F x y where
   body := pair x y
   credit A := 1 - fee (union A (pair x y))
   cap := 1
@@ -103,18 +103,23 @@ theorem Sim.input {H} (fresh : ¬ Uses H z) (c : C ∈ H) (s : H ⊆ F) : Sim M 
   refine ⟨G,0,.start,Or.inr ⟨C,sub (s c),?_⟩,by simpa [debit,no] using fee_le (image x y z A C)⟩
   exact fun l p => Or.inr (Or.inl ⟨p,fun eq => fresh ⟨C,c,l.2,by rw [← eq]; exact p⟩⟩)
 
-def negGate (x y z : Nat) : Clause := clause [(z,false),(x,true),(y,true)]
-def posGate (x z : Nat) : Clause := clause [(z,true),(x,false)]
+def negGate (x y : Lit) (z : Nat) : Clause := clause [(z,false),x,y]
+def posGate (x : Lit) (z : Nat) : Clause := clause [(z,true),negate x]
 
-theorem Sim.pos {i} (inPair : i = x ∨ i = y) (ne : z ≠ i) : Sim M z (posGate i z) 0 := by
+theorem Taut.of_pair {A : Clause} {i : Lit} (p : A i) (q : A (negate i)) : Taut A := by
+  obtain ⟨i,b⟩ := i
+  cases b
+  · exact ⟨i,q,p⟩
+  exact ⟨i,p,q⟩
+
+theorem Sim.pos {i} (inPair : i = x ∨ i = y) (ne : z ≠ i.1) : Sim M z (posGate i z) 0 := by
   intro G _ A _
   have taut : Taut (image x y z A (posGate i z)) := by
-    refine ⟨i,Or.inr (Or.inr ⟨by simp [posGate,clause],?_⟩),
-      Or.inr (Or.inl ⟨by simp [posGate,clause],Ne.symm ne⟩)⟩
-    simpa [pair] using inPair
-  exact ⟨G,0,.start,Or.inl taut,by simp only [fee,ite_eq_left taut]; simp [debit,posGate,clause,ne]⟩
+    exact Taut.of_pair (i := i) (Or.inr (Or.inr ⟨by simp [posGate,clause],inPair⟩))
+      (Or.inr (Or.inl ⟨by simp [posGate,clause],Ne.symm ne⟩))
+  exact ⟨G,0,.start,Or.inl taut,by simp only [fee,ite_eq_left taut]; simp [debit,posGate,clause,negate,ne]⟩
 
-theorem Sim.neg (u : z ≠ x) (v : z ≠ y) : Sim (base F x y) z (negGate x y z) 1 := by
+theorem Sim.neg (u : z ≠ x.1) (v : z ≠ y.1) : Sim (base F x y) z (negGate x y z) 1 := by
   intro G _ A h
   have inc : ∀ l, union A (pair x y) l → image x y z A (negGate x y z) l := by
     rintro l (a | rfl | rfl)
@@ -148,7 +153,7 @@ theorem weight (M : Mode F x y) (z : Nat) {k} (pr : Prove F empty k) :
   have := fee_le (image x y z A C)
   exact ⟨_,_,k,Or.inr ⟨_,t c,fun l m => False.elim (a l m)⟩,by omega⟩
 
-theorem transfer {n S} (e : Hard F n) (fresh : ¬ Uses F z) (u : z ≠ x) (v : z ≠ y)
+theorem transfer {n S} (e : Hard F n) (fresh : ¬ Uses F z) (u : z ≠ x.1) (v : z ≠ y.1)
     (sub : S ⊆ gates x y z ++ F) (h : Reuse.Transfers [empty] S) :
     Prove F empty (S.length - 1) := by
   obtain ⟨w,add,ok⟩ := weight (base F x y) z (tree e.unsat (Frame.start e.bound (fun _ => false)))

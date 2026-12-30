@@ -4,7 +4,7 @@
 
 ## Small beavers
 
-In this revision, gate inputs are positive variables. Every entry is verified in Lean for **both ER and ordinary resolution**. A single number is exact for both. A range gives inclusive bounds on both maxima, which could differ within the range. Values are nondecreasing down each column through its last feasible row. They can decrease across a row. For example, $B(5,7)=9$ and $B(6,7)=6$.
+Every entry is verified in Lean for **both ER with signed literal inputs and ordinary resolution**. A single number is exact for both. A range gives inclusive bounds on both maxima, which could differ within the range. Values are nondecreasing down each column through its last feasible row. They can decrease across a row. For example, $B(5,7)=9$ and $B(6,7)=6$.
 
 **m** = clauses (rows), **n** = variables (columns). A cell is blank exactly when no such formula exists, meaning $m \le n$ or $m>2^n$.
 
@@ -38,11 +38,11 @@ $$
 
 [Resolution.B](Beavers/Resolution.lean) uses the same eligible formulas and counts only resolutions. [Resolution.eq_small](Beavers/Bounds.lean) proves that the maxima agree for **at most ten clauses or at most four variables**. In general, [Resolution.gap](Beavers/Resolution.lean) shows that a strict gap requires at least $m+4$ steps for the ER maximum and $m+5$ for the ordinary maximum.
 
-[Resolution.small_iff](Beavers/Bounds.lean) proves equality of the minimum costs for **each individual formula** with at most nine clauses or at most four variables. At cost at most $m+3$, an indispensable introduction leaves just $m+2$ resolutions to combine $m$ inputs and three gate clauses. This leaves no room for reuse. [TreeGate.lean](Beavers/TreeGate.lean) eliminates the gate by expanding $z$ to $x\lor y$ and passing the resulting clause to the branch that uses $\neg z$. For nine clauses the ordinary upper bound is 13, so every possible improvement would cost at most 12 and admit this transformation.
+[Resolution.small_iff](Beavers/Bounds.lean) proves equality of the minimum costs for **each individual formula** with at most nine clauses or at most four variables. At cost at most $m+3$, an indispensable introduction leaves just $m+2$ resolutions to combine $m$ inputs and three gate clauses. This leaves no room for reuse. [TreeGate.lean](Beavers/TreeGate.lean) eliminates the gate by expanding $z$ to its defining disjunction of two literals and passing the resulting clause to the branch that uses $\neg z$. For nine clauses the ordinary upper bound is 13, so every possible improvement would cost at most 12 and admit this transformation.
 
 For ten clauses, [Resolution.short_ten_iff](Beavers/Resolution.lean) covers all proofs costing at most **14** steps. Together with the upper bounds, [Resolution.ten_iff](Beavers/Bounds.lean) proves equality for every ten-clause formula except possibly those on **six variables**. The only possible saving there is from **16** ordinary steps to **15** ER steps. The six-variable witness below needs 16 in both systems.
 
-The extra step permits a single shared line. If it contains no $\neg z$, derive its expansion once and reuse it. Otherwise [SharedGate.lean](Beavers/SharedGate.lean) shows how to derive the line twice, while [GateSplit.lean](Beavers/GateSplit.lean) shows how to run the rest of the proof twice. The latter first sets $z$ to false to derive $x\lor y$, expands the shared line once, and sets $z$ to true to finish. For $m\le10$ the cheaper construction fits in $m+4$ steps.
+The extra step permits a single shared line. If it contains no $\neg z$, derive its expansion once and reuse it. Otherwise [SharedGate.lean](Beavers/SharedGate.lean) shows how to derive the line twice, while [GateSplit.lean](Beavers/GateSplit.lean) shows how to run the rest of the proof twice. The latter first sets $z$ to false to derive the defining disjunction, expands the shared line once, and sets $z$ to true to finish. For $m\le10$ the cheaper construction fits in $m+4$ steps.
 
 ### Related work
 
@@ -65,6 +65,8 @@ To use the results in Lean, import the library.
 import Beavers
 open Beavers
 
+example {v : Assignment} {x y z : Nat} :
+    Models v (gates (x,false) (y,false) z) ↔ v z = !(v x && v y) := models_nand
 example (k : Nat) : Minimum (Simplex.formula k) (Simplex.cost k) := Simplex.minimum k
 example (k : Nat) : Simplex.cost k ≤ B (Simplex.width k) (Simplex.count k) := B_simplex k
 example : B 4 9 = 11 := exact_of_bounds (by decide)
@@ -102,7 +104,9 @@ example (n : Nat) (h : 3 ≤ n) : B n (2^n - 3) = 2^n - 3 :=
 [Core.lean](Beavers/Core.lean) represents clauses as sets of signed variables and CNFs as lists of clauses. Input variable names are normalized to indices below n. Input clauses cost zero and all derived lines remain available for reuse. The goal is the empty clause.
 
 * **One resolution** derives $A \lor B$ from $A \lor x$ and $\neg x \lor B$, removing the indicated pivot literals and taking the union.
-* **One introduction** chooses variables $x,y$ and a fresh $z$ and adds all three clauses $\neg z \lor x \lor y$, $z \lor \neg x$, and $z \lor \neg y$. This defines $z \leftrightarrow (x \lor y)$. The inputs are variables and may coincide.
+* **One introduction** chooses two **signed literals** $\ell_1,\ell_2$ and a fresh variable $z$. It adds all three clauses $\neg z \lor \ell_1 \lor \ell_2$, $z \lor \neg\ell_1$, and $z \lor \neg\ell_2$ in a single step.
+
+The [extension rule](https://cdn.aaai.org/ojs/7553/7553-13-11083-1-2-20201228.pdf#page=3) defines $z \leftrightarrow (\ell_1 \lor \ell_2)$. Either input can be a negated variable, including the output of an earlier introduction. Repeated and complementary inputs are allowed. The output must be distinct from both input variables and absent from every previous clause. [Signed.lean](Beavers/Signed.lean) proves the equivalence and checks the example $z \leftrightarrow (\neg x \lor \neg y)$, which implements NAND in one step.
 
 `Derive F G r e` counts resolutions and introductions separately. `Refutes F k` asks for a derivation containing the empty clause with $r+e \le k$. An input empty clause therefore costs zero. For the empty family the Lean function returns zero, and the CLI reports that no such formula exists.
 
@@ -198,7 +202,7 @@ This gives $n$ steps for $m=n+1$ and $2n-1$ for $m=n+2$. [Core.lean](Beavers/Cor
 
 Take the three implications $x\to y$, $y\to z$, $z\to x$ and the clauses $x\lor y\lor z$ and $\neg x\lor\neg y\lor\neg z$. The implications force equality, and the two wide clauses exclude both constant assignments.
 
-On a directed cycle of $d\ge2$ variables, this construction has $d+2$ clauses and minimum ER cost **exactly $2d-1$**. Resolving around the cycle reduces each wide clause to a unit in $d-1$ steps. One final resolution closes the proof. For the lower bound, every introduction is satisfied by both constant assignments. Each resolution can remove at most one variable from the literals common to all positive clauses or to all negative clauses. Only the empty clause can make progress on both sides at once. See [Polarity.lean](Beavers/Polarity.lean), [Cycle.lean](Beavers/Cycle.lean) and [ExactCycle.lean](Beavers/ExactCycle.lean).
+On a directed cycle of $d\ge2$ variables, this construction has $d+2$ clauses and minimum ER cost **exactly $2d-1$**. Resolving around the cycle reduces each wide clause to a unit in $d-1$ steps. One final resolution closes the proof. For the lower bound, extend the all-zero and all-one input assignments through each gate. For each assignment, track the original literals common to all clauses it falsifies. A resolution can remove at most one such literal. While two or more original literals remain for the all-one assignment, any new clause removing one of them still contains a literal true on the all-zero assignment. This gives $d$ steps for the all-zero assignment and at least $d-1$ additional steps for the all-one assignment. See [Polarity.lean](Beavers/Polarity.lean), [Cycle.lean](Beavers/Cycle.lean) and [ExactCycle.lean](Beavers/ExactCycle.lean).
 
 ### Two cycles and four extra clauses
 
@@ -247,7 +251,7 @@ The nine clauses of [NineInput.lean](Beavers/NineInput.lean) exclude these faces
 1*0*0   11*11   1*10*
 ```
 
-[Pairs.lean](Beavers/Pairs.lean) pairs two private assignments per clause. Each possible nonconstant pivot, including the output of one OR introduction, separates some pair. Count the pairs containing a falsifying assignment and add one if the clause is false on every selected assignment. This weight is subadditive under resolution. Each input has weight one, the gate clauses have weight zero, and the empty clause has weight ten. [Tight.lean](Beavers/Tight.lean) uses the weight to show that any ER refutation costing at most twelve would give an ordinary refutation at that cost.
+A refutation costing at most twelve could use at most eleven resolutions if a gate is indispensable. The nine input clauses and the gate's three defining clauses must all be used. This requires a tree with no shared lines. [TreeGate.lean](Beavers/TreeGate.lean) converts it to an ordinary proof within the same budget, for any signs on the two inputs.
 
 [Prefix.lean](Beavers/Prefix.lean) checks four ordinary resolutions. In most cases a nine-point certificate forces at least nine more steps. Where that fails, the checker considers a fifth resolution and verifies an eight-point certificate. Both cases give a total of at least thirteen. The proof permits independent resolutions to be reordered and removes tautological lines. [Nine.lean](Beavers/Nine.lean) combines the arguments.
 
@@ -261,7 +265,7 @@ The [six-variable example](Beavers/SixNine.lean) excludes these faces, now in or
 11*0**   1**1*0   1*1*1*
 ```
 
-Here all four-step prefixes already admit nine-point certificates. The [same pair check](Beavers/PairCertificate.lean) applies to both examples. Together with the seven-variable cycle this gives $B(n,9)\ge13$ for $n=5,6,7$.
+Here all four-step prefixes already admit nine-point certificates. [Prefix.of_ordinary](Beavers/Prefix.lean) transfers both lower bounds to ER using the tree argument. Together with the seven-variable cycle this gives $B(n,9)\ge13$ for $n=5,6,7$.
 
 [SixNineUpper.lean](Beavers/SixNineUpper.lean) proves the matching upper bound and combines all cases to give **at most 13 steps for any nine clauses**. The six-variable case starts by ruling out units and variables occurring only once in one sign. If every clause has width at least three, [SixNineWide.lean](Beavers/SixNineWide.lean) shows that a hypothetical counterexample has at most five occurrences per variable. Some sign occurs three times. Splitting on it leaves six clauses on five variables, with at most two clauses shortened. Their faces can just cover the cube, so they must partition it. [Partition.lean](Beavers/Partition.lean) proves that a partition into $n+1$ faces using all $n$ coordinates fixes some coordinate in every face. That would give six occurrences of one variable.
 
@@ -278,9 +282,7 @@ The [five-variable example](Beavers/FiveTen.lean) excludes these faces, again in
 
 For ordinary resolution, [FiveTenOrdinary.lean](Beavers/FiveTenOrdinary.lean) groups the 36 possible first resolutions into four classes under [signed permutations](Beavers/PrefixSymmetry.lean) preserving the input. After five resolutions a ten-point certificate usually suffices. Where it fails, the search checks up to three further resolutions, reducing the certificate size by one each time. Run `python3 tools/five_ten.py` to regenerate the hints.
 
-[GateReuse.lean](Beavers/GateReuse.lean) handles introductions. A proof costing at most 14 steps with an indispensable last gate has to use all ten input clauses and the gate’s three defining clauses. That leaves at most 13 resolutions, so tracing back from the empty clause can merge at most one pair of requests for the same line. [Reuse.lean](Beavers/Reuse.lean) lets us charge for deriving this shared line once and make it free in the rest of the proof.
-
-[BlockWeight.lean](Beavers/BlockWeight.lean) groups private assignments by the unique input clause they falsify. Each group contributes one to the cost of deriving the shared line if it contains a point falsifying that line, and one to the remaining cost if it contains a point satisfying it. A split group therefore gives a total of at least eleven. When no group splits, the proof checks two special pairs of groups. At least one pair stays entirely on one side and contributes an extra unit there. In either case the total exceeds the ten units available from the inputs.
+With a budget of 14 steps, an indispensable gate leaves at most 13 resolutions to combine 13 clauses. At most one line can be reused. [SharedGate.lean](Beavers/SharedGate.lean) and [GateSplit.lean](Beavers/GateSplit.lean) convert any such proof into an ordinary one within the budget, as described [above](#comparing-the-two-proof-systems). This argument also applies to the seven-variable example.
 
 The matching [upper bound](Beavers/FiveTenUpper.lean) starts with a saturated formula. [TenDegree.lean](Beavers/TenDegree.lean) rules out units and signs occurring only once in any counterexample. [TenBinary.lean](Beavers/TenBinary.lean) rules out binary clauses using a counting argument. When a literal occurs in a unique clause of width $w$ on $n$ active variables, its opposite occurs at most $2^{n-w}$ times. To see why, flip the pivot in a private assignment of each opposite clause. The resulting assignments are distinct and must all falsify the unique clause. [SingularWidth.lean](Beavers/SingularWidth.lean) proves this bound.
 
@@ -299,7 +301,7 @@ The [six-variable example](Beavers/SixTen.lean) needs [exactly 16 steps in both 
 
 At cost 15, one indispensable gate leaves at most 14 resolutions for 13 distinct inputs. The trace can merge two pairs of requests. [TwoMerges.lean](Beavers/TwoMerges.lean) charges each shared line once and then makes it free. If an earlier gate also occurs, at most one of its clauses can be used. Setting its fresh literal to true satisfies that clause.
 
-[ThreeBlocks.lean](Beavers/ThreeBlocks.lean) starts with three pairs of private assignment blocks. A shared clause that splits a block incurs an extra charge. Otherwise it can touch at most one of the pairs without covering an entire pair and earning the extra charge there. Two shared lines leave at least one pair for the empty clause, which also earns the extra charge. The [certificate](Beavers/TripleCertificate.lean) checks two choices of the third pair, so every possible gate is covered.
+[ThreeBlocks.lean](Beavers/ThreeBlocks.lean) starts with three pairs of private assignment blocks. A shared clause that splits a block incurs an extra charge. Otherwise it can touch at most one of the pairs without covering an entire pair and earning the extra charge there. Two shared lines leave at least one pair for the empty clause, which also earns the extra charge. The [certificate](Beavers/TripleCertificate.lean) checks that at least one of two triples of pairs works for each of the 144 ordered pairs of signed inputs, including repeated and complementary literals. [BlockCertificate.lean](Beavers/BlockCertificate.lean) reduces inputs outside the six original variables to constants or signed projections.
 
 The [upper bound](Beavers/SixTenExact.lean) starts by saturating the formula. If a sign occurs only once, [SixTenStructure.lean](Beavers/SixTenStructure.lean) either eliminates a variable in at most three steps and uses the 13-step bound for five variables and nine clauses, or finds another literal that occurs at least five times with at least two occurrences of its opposite. Splitting on this literal costs at most $5+10+1=16$ steps.
 

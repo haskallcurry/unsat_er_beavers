@@ -12,7 +12,7 @@ private def restrict (z : Nat) (b : Bool) (A C : Clause) : Clause :=
 private def Reach (F : CNF) (C : Clause) (t : Nat) :=
   ∃ J r, Derive F J r 0 ∧ Holds J C ∧ r + fee C ≤ t
 
-variable {F G S : CNF} {x y z : Nat} {b : Bool} {A C D R : Clause} {s t : Nat}
+variable {F G S : CNF} {x y : Lit} {z : Nat} {b : Bool} {A C D R : Clause} {s t : Nat}
   {w v : Clause → Nat}
 
 private theorem Reach.taut (a : Taut C) : Reach F C 0 :=
@@ -65,7 +65,7 @@ private theorem true_taut (m : C (z,b)) : Taut (restrict z b A C) :=
   ⟨0,Or.inr (Or.inr m),Or.inr (Or.inr m)⟩
 
 private theorem restriction_weight {k} (pr : Prove F empty k)
-    (fr : ¬ Uses F z) (u : z ≠ x) (t : z ≠ y) (sub : F ⊆ G)
+    (fr : ¬ Uses F z) (u : z ≠ x.1) (t : z ≠ y.1) (sub : F ⊆ G)
     (cases : b = true ∨ A = pair x y) :
     ∃ v, Count F x y z v ∧ Reach G A (v empty) ∧
       ∀ C j, Reach G (restrict z b A C) j → v C ≤ j := by
@@ -75,14 +75,14 @@ private theorem restriction_weight {k} (pr : Prove F empty k)
     exact ⟨_,_,_,h,Or.inr ⟨_,v c,fun l p => False.elim (a l p)⟩,Nat.le_refl _⟩
   obtain ⟨v,add,ok⟩ := minimize (fun C => Reach G (restrict z b A C)) ex
     (fun c d => c.res d)
-  have zero {i} (m : i = x ∨ i = y) (ne : z ≠ i) : v (posGate i z) = 0 := by
+  have zero {i} (m : i = x ∨ i = y) (ne : z ≠ i.1) : v (posGate i z) = 0 := by
     apply Nat.eq_zero_of_le_zero
     apply (ok _).2
     apply Reach.taut
     rcases cases with rfl | rfl
     · exact true_taut (by simp [posGate,clause])
-    · exact ⟨i,Or.inl (by simpa [pair] using m),
-        Or.inr (Or.inl ⟨by simp [posGate,clause],Ne.symm ne⟩)⟩
+    · exact Taut.of_pair (i := i) (Or.inl m)
+        (Or.inr (Or.inl ⟨by simp [posGate,clause],Ne.symm ne⟩))
   refine ⟨v,⟨add,?_,zero (Or.inl rfl) u,zero (Or.inr rfl) t⟩,?_,fun C => (ok C).2⟩
   · intro C c
     apply (ok C).2
@@ -93,27 +93,28 @@ private theorem restriction_weight {k} (pr : Prove F empty k)
     rw [← eq]
     exact (ok empty).1
 
-private theorem pair_fee (x y) : fee (pair x y) = 1 := by simp [fee,Taut,pair]
-
 /-- First refute with z false, carrying x ∨ y through the proof. Then use
 the shared clause to refute with z true. Each pass skips the two positive
 gate clauses. -/
 theorem Share.split {k} (pr : Prove F empty k)
     (h : Share S R) (nd : S.Nodup) (sub : S ⊆ gates x y z ++ F)
-    (fr : ¬ Uses F z) (u : z ≠ x) (t : z ≠ y) (neg : R (z,false))
+    (fr : ¬ Uses F z) (u : z ≠ x.1) (t : z ≠ y.1) (neg : R (z,false))
     (a : Count F x y z w) (small : w (negGate x y z) ≤ 1) (p : Sim (base F x y) z R (w R))
-    (big : 1 ≤ w R) : Prove F empty (2 * F.length + 1 - w R) := by
+    (big : 2 ≤ w R) : Prove F empty (2 * F.length + 1 - w R) := by
   obtain ⟨v,c,⟨J,j,d,xy,hj⟩,ok⟩ := restriction_weight (b := false) pr fr u t
     (List.Subset.refl _) (Or.inr rfl)
   have cost₁ := h.negative nd sub fr u t neg a c small
   have free := ok R 0 (Reach.taut (true_taut neg))
-  rw [pair_fee] at hj
-  have mid : ∃ K r, Derive J K r 0 ∧ Holds K (image x y z empty R) ∧ r+1 ≤ w R := by
+  -- Complementary inputs make the disjunction tautological. In that case
+  -- the debit in the middle derivation pays the missing unit of credit.
+  have mid : ∃ K r, Derive J K r 0 ∧ Holds K (image x y z empty R) ∧ r+1+(1-fee (pair x y)) ≤ w R := by
     by_cases ta : Taut (image x y z empty R)
-    · exact ⟨_,0,.start,Or.inl ta,big⟩
+    · exact ⟨_,0,.start,Or.inl ta,by omega⟩
     have prem : Holds J (union empty (pair x y)) := xy.mono (fun _ q => Or.inr q)
     obtain ⟨K,r,e,m,le⟩ := p J d.subset empty (fun _ => prem)
-    rw [fee,ite_eq_right ta] at le
+    have eq : union empty (pair x y) = pair x y := by funext l; simp [union,empty]
+    rw [fee,ite_eq_right ta,debit,ite_eq_left neg] at le
+    simp only [base,eq] at le
     exact ⟨_,_,e,m,by omega⟩
   obtain ⟨K,r,e,m,hr⟩ := mid
   obtain ⟨v',c',⟨H,l,f,a',hl⟩,ok'⟩ := restriction_weight (A := empty) pr fr u t

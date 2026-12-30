@@ -12,8 +12,8 @@ theorem gate_of_pairs {N} {inputs : List Nat} {points : List (Nat × Nat)}
     (test : ∀ i ∈ inputs, i < 2^(2*N) ∧
         (points.filter fun p => (p.1 &&& i == 0) || (p.2 &&& i == 0)).length ≤ 1)
     (valid_pts : ∀ p ∈ points, valid N p.1 ∧ valid N p.2)
-    (check : ∀ i ∈ List.range N, ∀ j ∈ List.range N, ∃ p ∈ points,
-        (value p.1 i || value p.1 j) ≠ (value p.2 i || value p.2 j))
+    (check : ∀ i ∈ List.range (N+1), ∀ j ∈ List.range (N+1), ∀ b c,
+      Pairs.Split (points.map pair) (fun v => litVal v (i,b) || litVal v (j,c)))
     (bound : ∀ p ∈ points, p.1 < 2^(2*N) ∧ p.2 < 2^(2*N)) :
     GateWeight (inputs.map (decode N)) points.length := by
   rw [← List.length_map (f := pair) (as := points)]
@@ -46,22 +46,19 @@ theorem gate_of_pairs {N} {inputs : List Nat} {points : List (Nat × Nat)}
       unfold pair value
       apply Nat.testBit_lt_two_pow
       split <;> omega
-    by_cases a : x < N
-    · by_cases b : y < N
-      · obtain ⟨p,m,n⟩ := check x (List.mem_range.mpr a) y (List.mem_range.mpr b)
-        exact Or.inl ⟨_,List.mem_map_of_mem m,n⟩
-      obtain ⟨p,m,n⟩ := check x (List.mem_range.mpr a) x (List.mem_range.mpr a)
-      refine Or.inl ⟨_,List.mem_map_of_mem m,?_⟩
-      simp only [off (Nat.le_of_not_gt b) m,Bool.or_false]
-      simpa [pair] using n
-    by_cases b : y < N
-    · obtain ⟨p,m,n⟩ := check y (List.mem_range.mpr b) y (List.mem_range.mpr b)
-      refine Or.inl ⟨_,List.mem_map_of_mem m,?_⟩
-      simp only [off (Nat.le_of_not_gt a) m,Bool.false_or]
-      simpa [pair] using n
-    refine Or.inr ⟨false,?_⟩
-    intro v r j
-    obtain ⟨p,m,rfl⟩ := List.mem_map.mp r
-    simp [off (Nat.le_of_not_gt a) m,off (Nat.le_of_not_gt b) m]
+    have clip (l : Lit) {p} (m : p ∈ points) (b : Bool) :
+        litVal (pair p b) (min l.1 N,l.2) = litVal (pair p b) l := by
+      by_cases h : l.1 ≤ N
+      · simp [Nat.min_eq_left h]
+      have a : N ≤ l.1 := by omega
+      simp [litVal,Nat.min_eq_right a,off a m,off (Nat.le_refl _) m]
+    rcases check (min x.1 N) (List.mem_range.mpr (by omega)) (min y.1 N)
+        (List.mem_range.mpr (by omega)) x.2 y.2 with ⟨q,m,n⟩ | ⟨b,h⟩
+    · obtain ⟨p,w,rfl⟩ := List.mem_map.mp m
+      exact Or.inl ⟨_,List.mem_map_of_mem w,by simpa only [clip x w,clip y w] using n⟩
+    refine Or.inr ⟨b,?_⟩
+    intro q m d
+    obtain ⟨p,w,rfl⟩ := List.mem_map.mp m
+    simpa only [clip x w,clip y w] using h _ (List.mem_map_of_mem w) d
 
 end Beavers.Certificate

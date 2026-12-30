@@ -26,11 +26,11 @@ theorem res {f} (h : Function.Injective f) (C D i) :
     · exact ⟨x,Or.inl ⟨p,fun e => n (by rw [e]; rfl)⟩,rfl⟩
     · exact ⟨x,Or.inr ⟨p,fun e => n (by rw [e]; rfl)⟩,rfl⟩
 
-theorem gate (f x y z) : (gates x y z).map (image f) = gates (f x) (f y) (f z) := by
+theorem gate (f x y z) : (gates x y z).map (image f) = gates (lit f x) (lit f y) (f z) := by
   have t (L) : image f (clause L) = clause (L.map (lit f)) := by
     funext l
     simp [image,clause]
-  simp [gates,t,lit]
+  simp [gates,t,lit,negate]
 
 theorem replay {F G r e H f} (d : Derive F G r e) (hf : Function.Injective f)
     (base : F.map (image f) ⊆ H) (spare : ∀ i, Uses H (f i) → Uses F i) :
@@ -60,7 +60,7 @@ theorem replay {F G r e H f} (d : Derive F G r e) (hf : Function.Injective f)
         obtain ⟨l,r,g⟩ := p
         have eq : l = (z,b) := (lit_inj hf).mp g
         exact ⟨D,d,b,eq ▸ r⟩
-    refine ⟨_,t.ext (f x) (f y) (f z) nz (fun e => u (hf e)) (fun e => w (hf e)),?_⟩
+    refine ⟨_,t.ext (lit f x) (lit f y) (f z) nz (fun e => u (hf e)) (fun e => w (hf e)),?_⟩
     intro E
     simp only [List.mem_append,List.map_append,a,gate,or_left_comm]
 

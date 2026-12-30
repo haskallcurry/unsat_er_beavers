@@ -1,3 +1,4 @@
+import Beavers.GateSplit
 import Beavers.Certificate
 
 /-! A prefix checker for ordinary resolution. If there is no packing of
@@ -380,6 +381,22 @@ theorem covers {L} (ok : Input N L) : Unsat (L.map (decode N)) := by
 
 theorem unused (N k) : Trusted N 0 [] k := by simp [Trusted]
 
+/-- Transfer a short ordinary lower bound directly to signed ER.
+A proof below m+4 is a tree after discarding redundant gates. At
+most ten inputs permit one further step and one possible reuse. -/
+theorem of_ordinary {F n m k} (e : Eligible n m F) (ordinary : ¬ Cheap F k)
+    (small : k ≤ m+4 ∨ m ≤ 10 ∧ k ≤ m+5) : k ≤ B n m := by
+  apply Nat.le_of_not_gt
+  intro short
+  obtain ⟨G,r,j,d,a,le⟩ := (B_spec n m).1 _ e
+  have p : Prove F empty (r+j) := by
+    rcases small with small | ⟨few,small⟩
+    · exact (TreeGate.ordinary e.toHard d a (by rw [e.size]; omega)).mono (by omega)
+    exact TreeGate.through_ten e.toHard d a (by rw [e.size]; omega) (by rwa [e.size])
+  obtain ⟨H,t,C,q,c,h,b⟩ := p
+  have eq : C = empty := funext fun l => propext ⟨h l,False.elim⟩
+  exact ordinary ⟨_,_,q,eq ▸ c,by omega⟩
+
 /-- Independently check the input dimensions, minimality, ordinary
 resolution prefixes and cost of any essential extension. -/
 theorem certify {k db W db' W' L d}
@@ -387,7 +404,7 @@ theorem certify {k db W db' W' L d}
     (test : Prefix.test N db W.length db' W'.length L (allMoves N L) (2^W.length-1) d)
     (start : ∀ c ∈ L, c < 2^(2*N) ∧ lookup db W.length c = 2^W.length-1)
     (ok : Input N L) (len : L.length = k+1) (pos : 0 < k) (nonempty : W.length ≠ 0)
-    (gate : d ≤ 3 ∨ d ≤ 4 ∧ GateWeight (L.map (decode N)) (k+1)) :
+    (depth : d ≤ 4) :
     k+1+d ≤ B N L.length := by
   have bound : 2^W.length-1 < 2^W.length := by have := Nat.two_pow_pos W.length; omega
   have inv : Matches N db W.length L (2^W.length-1) := by
@@ -402,16 +419,6 @@ theorem certify {k db W db' W' L d}
     rintro c m ⟨i,p,q⟩
     exact Bool.noConfusion (q.2.symm.trans (ok.1 c m i (List.mem_range.mpr p.1) p.2))
   have no := sound pos tab tab' good (fun _ a => all_moves good a.1) bound inv test
-  obtain ⟨P,_,h,w,_⟩ := pk
-  have r := (B_spec _ _).1 _ e
-  apply Nat.le_of_not_gt
-  intro lt
-  rcases gate with three | ⟨four,g⟩
-  · rcases ordinary_or_overhead r h with ⟨G,t,u,a,l⟩ | cost
-    · exact no ⟨_,_,u,a,by omega⟩
-    · omega
-  · rcases ordinary_or_four r h (w.symm ▸ g) with ⟨G,t,u,a,l⟩ | cost
-    · exact no ⟨_,_,u,a,by omega⟩
-    · omega
+  exact of_ordinary e no (Or.inl (by omega))
 
 end Beavers.Certificate.Prefix

@@ -13,6 +13,6 @@ private theorem searched : Prefix.test 5 db9 samples9.length db8 samples8.length
 
 theorem lower : 13 ≤ B 5 9 :=
   Prefix.certify good9 good8 searched (by decide +kernel) (by decide +kernel)
-    rfl (by decide) (by decide) (Or.inr ⟨by decide,gate⟩)
+    rfl (by decide) (by decide) (by decide)
 
 end Beavers.Certificate.Nine

@@ -290,7 +290,7 @@ set_option maxRecDepth 16000
 """
     end = f"end Beavers.Certificate.{name}\n"
     if name == "Nine":
-        # The paired assignments used for the extra ER step are in NineInput.
+        # The input is kept in NineInput.
         for k, groups in [(m, main), (m-1, extra)]:
             Path("Beavers", f"Nine{k}.lean").write_text(header + compact(cube, k, groups) + end)
         return
@@ -306,7 +306,7 @@ set_option maxRecDepth 16000
 
 theorem lower : {m+depth} ≤ B {n} {m} :=
   Prefix.certify good{m} good{m-1} searched (by decide +kernel) (by decide +kernel)
-    rfl (by decide) (by decide) (Or.inl (by decide))
+    rfl (by decide) (by decide) (by decide)
 
 """
     Path("Beavers", f"{name}.lean").write_text(header + body + end)

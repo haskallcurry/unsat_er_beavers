@@ -7,59 +7,62 @@ to be set to the same constant, which can satisfy a spare gate clause. -/
 namespace Beavers.Certificate.Blocks
 open Reuse
 
-abbrev Tests := List (Nat × Nat)
+abbrev Tests := List (Lit × Lit)
 
+def signs (n : Nat) := (List.range n).flatMap fun i => [(i,false),(i,true)]
+
+theorem in_signs {l : Lit} {n} (h : l.1 < n) : l ∈ signs n := by
+  obtain ⟨i,b⟩ := l
+  exact List.mem_flatMap.mpr ⟨_,List.mem_range.mpr h,by cases b <;> simp⟩
+
+def axes (n : Nat) : Tests := (signs n).map fun l => (l,l)
 def tests (n : Nat) : Tests :=
-  (List.range n).flatMap fun i => (List.range (i+1)).map fun j => (j,i)
+  (signs n).flatMap fun x => (signs n).map fun y => (x,y)
 
-theorem mem_tests {n x y} (xle : x ≤ y) (lt : y < n) : (x,y) ∈ tests n :=
-  List.mem_flatMap.mpr ⟨y,List.mem_range.mpr lt,
-    List.mem_map.mpr ⟨x,List.mem_range.mpr (by omega),rfl⟩⟩
-
-def test (p : Nat × Nat) (k : Nat) := k.testBit p.1 || k.testBit p.2
+def test (p : Lit × Lit) (k : Nat) := litVal k.testBit p.1 || litVal k.testBit p.2
 def pad (n : Nat) (b : Bool) (k i : Nat) := if i < n then k.testBit i else b
-def assign (n : Nat) (b : Bool) (x y z k : Nat) :=
-  setVar (pad n b k) z (pad n b k x || pad n b k y)
+def assign (n : Nat) (b : Bool) (x y : Lit) (z k : Nat) :=
+  setVar (pad n b k) z (litVal (pad n b k) x || litVal (pad n b k) y)
 
-/-- One coordinate is either constant, a projection, or the chosen OR. -/
+/-- One coordinate is either constant, a signed projection, or the chosen OR. -/
 def Represents (v : Nat → Assignment) (T : Tests) :=
   ∀ i, (∃ b, ∀ k, v k i = b) ∨ ∃ p ∈ T, ∀ k, v k i = test p k
 
 variable {n : Nat} {blocks : Reuse.Blocks} {v : Nat → Assignment} {T : Tests}
 
-/-- The chosen family of tests contains all projections. If the
-gate is genuinely binary it also contains this pair of arguments. -/
-def Includes (n x y : Nat) (T : Tests) :=
-  (∀ i < n, (i,i) ∈ T) ∧ (x < n → y < n → (min x y,max x y) ∈ T)
+def Includes (n : Nat) (x y : Lit) (T : Tests) :=
+  axes n ⊆ T ∧ (x.1 < n → y.1 < n → (x,y) ∈ T)
 
 theorem represents {x y} (z b) (h : Includes n x y T) :
     Represents (assign n b x y z) T := by
   intro i
-  have proj (j) (lt : j < n) (e : ∀ k, assign n b x y z k i = k.testBit j) :
+  have proj (l : Lit) (lt : l.1 < n)
+      (e : ∀ k, assign n b x y z k i = litVal k.testBit l) :
       ∃ p ∈ T, ∀ k, assign n b x y z k i = test p k :=
-    ⟨_,h.1 j lt,fun k => by simpa [test] using e k⟩
+    ⟨_,h.1 (List.mem_map_of_mem (in_signs lt)),fun k => by simpa [test] using e k⟩
   by_cases hit : i = z
-  · by_cases a : x < n
-    · by_cases c : y < n
-      · right
-        refine ⟨_,h.2 a c,fun k => ?_⟩
-        rcases Nat.le_total x y with le | le
-        · simp [assign,setVar,hit,pad,test,a,c,Nat.min_eq_left le,Nat.max_eq_right le]
-        · simp [assign,setVar,hit,pad,test,a,c,Nat.min_eq_right le,Nat.max_eq_left le,Bool.or_comm]
-      cases b
-      · exact .inr (proj x a (by simp [assign,setVar,hit,pad,a,c]))
-      exact .inl ⟨true,by simp [assign,setVar,hit,pad,c]⟩
-    by_cases c : y < n
-    · cases b
-      · exact .inr (proj y c (by simp [assign,setVar,hit,pad,a,c]))
-      exact .inl ⟨true,by simp [assign,setVar,hit,pad,a]⟩
-    exact .inl ⟨b,by simp [assign,setVar,hit,pad,a,c]⟩
+  · by_cases a : x.1 < n
+    · by_cases c : y.1 < n
+      · exact .inr ⟨_,h.2 a c,by simp [assign,setVar,hit,pad,test,litVal,a,c]⟩
+      by_cases g : b = y.2
+      · exact .inl ⟨true,by simp [assign,setVar,hit,pad,litVal,c,g]⟩
+      exact .inr (proj x a (by simp [assign,setVar,hit,litVal,pad,a,c,g]))
+    by_cases c : y.1 < n
+    · by_cases g : b = x.2
+      · exact .inl ⟨true,by simp [assign,setVar,hit,pad,litVal,a,g]⟩
+      exact .inr (proj y c (by simp [assign,setVar,hit,pad,litVal,a,c,g]))
+    exact .inl ⟨(b == x.2 || b == y.2),by simp [assign,setVar,hit,pad,litVal,a,c]⟩
   by_cases a : i < n
-  · exact .inr (proj i a (by simp [assign,setVar,hit,pad,a]))
+  · exact .inr (proj (i,true) a (by simp [assign,setVar,hit,pad,litVal,a]))
   exact .inl ⟨b,by simp [assign,setVar,hit,pad,a]⟩
 
-theorem includes_all (n x y) : Includes n x y (tests n) :=
-  ⟨fun _ a => mem_tests (Nat.le_refl _) a,fun a b => mem_tests (by omega) (by omega)⟩
+theorem includes_all (n x y) : Includes n x y (tests n) := by
+  have pairs {i j} (u : i ∈ signs n) (v : j ∈ signs n) : (i,j) ∈ tests n :=
+    List.mem_flatMap.mpr ⟨_,u,List.mem_map_of_mem v⟩
+  refine ⟨?_,fun a b => pairs (in_signs a) (in_signs b)⟩
+  intro l m
+  obtain ⟨x,u,rfl⟩ := List.mem_map.mp m
+  exact pairs u u
 
 instance (Q p) : Decidable (Crosses Q (test p)) := by
   unfold Crosses; infer_instance
@@ -97,7 +100,7 @@ def missed (n c : Nat) (B : Block) :=
 
 theorem one {m} {inputs : List Nat} (e : Eligible n m (inputs.map (decode n)))
     (nd : blocks.Nodup) (check : ∀ c ∈ inputs, (blocks.filter (missed n c)).length ≤ 1)
-    (b : Bool) (x y z : Nat) (fresh : ¬ Uses (inputs.map (decode n)) z) :
+    (b : Bool) (x y : Lit) (z : Nat) (fresh : ¬ Uses (inputs.map (decode n)) z) :
     ∀ C ∈ inputs.map (decode n), count blocks (Touch (assign n b x y z) anyPoint C) ≤ 1 := by
   classical
   intro C m

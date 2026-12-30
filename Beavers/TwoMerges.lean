@@ -15,7 +15,7 @@ def ThreeWeights (F G : CNF) :=
     u R = 0 ∧ v R = 0 ∧ v T = 0 ∧ F.length < w R + u T + v empty
 
 def TwoObstruction (F : CNF) :=
-  ∀ x y z, ¬ Uses F z → z ≠ x → z ≠ y →
+  ∀ (x y : Lit) (z : Nat), ¬ Uses F z → z ≠ x.1 → z ≠ y.1 →
     ∀ U, Spare F z U → ThreeWeights F (gates x y z ++ U)
 
 variable {F G S : CNF}

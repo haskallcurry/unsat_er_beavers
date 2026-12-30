@@ -7,9 +7,9 @@ weight, with no bound needed on the weight of that input. -/
 namespace Beavers.TreeGate
 open Classical Reuse
 
-variable {F S : CNF} {x y z : Nat} {R : Clause} {w v : Clause → Nat}
+variable {F S : CNF} {x y : Lit} {z : Nat} {R : Clause} {w v : Clause → Nat}
 
-structure Count (F : CNF) (x y z : Nat) (w : Clause → Nat) : Prop where
+structure Count (F : CNF) (x y : Lit) (z : Nat) (w : Clause → Nat) : Prop where
   add : Subadditive w
   input : ∀ C ∈ F, w C ≤ 1
   left : w (posGate x z) = 0
@@ -52,7 +52,7 @@ theorem Share.bound (h : Share S R) (nd : S.Nodup) (sub : S ⊆ gates x y z ++ F
 /-- Add a surcharge for ¬z to the first weight. The surcharge on the
 shared line cancels the one on the negative gate clause. -/
 theorem Share.negative (h : Share S R) (nd : S.Nodup) (sub : S ⊆ gates x y z ++ F)
-    (fr : ¬ Uses F z) (u : z ≠ x) (t : z ≠ y) (neg : R (z,false))
+    (fr : ¬ Uses F z) (u : z ≠ x.1) (t : z ≠ y.1) (neg : R (z,false))
     (a : Count F x y z w) (b : Count F x y z v) (small : w (negGate x y z) ≤ 1) :
     w R + v empty ≤ F.length + 1 + 2 * v R := by
   let price := v (negGate x y z)
@@ -70,9 +70,9 @@ theorem Share.negative (h : Share S R) (nd : S.Nodup) (sub : S ⊆ gates x y z +
     · intro C c
       have no : ¬ C (z,false) := fun h => fr ⟨C,c,false,h⟩
       simpa [W,no] using a.input C c
-    · have no : ¬ posGate x z (z,false) := by simp [posGate,clause,u]
+    · have no : ¬ posGate x z (z,false) := by simp [posGate,clause,negate,u]
       simp [W,a.left,no]
-    · have no : ¬ posGate y z (z,false) := by simp [posGate,clause,t]
+    · have no : ¬ posGate y z (z,false) := by simp [posGate,clause,negate,t]
       simp [W,a.right,no]
   have cost := (aw.max b).total_le nd sub
   have le := h W v aw.add b.add
@@ -83,7 +83,7 @@ theorem Share.negative (h : Share S R) (nd : S.Nodup) (sub : S ⊆ gates x y z +
   unfold price at *
   omega
 
-theorem count_of_sim {H} {M : Mode H x y} (fr : ¬ Uses F z) (u : z ≠ x) (v : z ≠ y)
+theorem count_of_sim {H} {M : Mode H x y} (fr : ¬ Uses F z) (u : z ≠ x.1) (v : z ≠ y.1)
     (sub : F ⊆ H) (add : Subadditive w)
     (ok : ∀ C, Sim M z C (w C) ∧ ∀ j, Sim M z C j → w C ≤ j) :
     Count F x y z w := by
@@ -95,7 +95,7 @@ theorem count_of_sim {H} {M : Mode H x y} (fr : ¬ Uses F z) (u : z ≠ x) (v : 
 once, then use that clause at each request. -/
 theorem Share.nonnegative {k} (pr : Prove F empty k)
     (h : Share S R) (nd : S.Nodup) (sub : S ⊆ gates x y z ++ F)
-    (fr : ¬ Uses F z) (u : z ≠ x) (t : z ≠ y) (neg : ¬ R (z,false))
+    (fr : ¬ Uses F z) (u : z ≠ x.1) (t : z ≠ y.1) (neg : ¬ R (z,false))
     (a : Count F x y z w) (small : w (negGate x y z) ≤ 1) (p : Sim (base F x y) z R (w R)) :
     Prove F empty (F.length + 1) := by
   obtain ⟨H,j,d,holds,le⟩ := p F (List.Subset.refl _) empty (fun h => False.elim (neg h))
@@ -145,7 +145,7 @@ private noncomputable def replay (h : Sim (base F x y) z R s) (neg : R (z,false)
 /-- If the lower part is cheap, run it once for each of the two uses. -/
 theorem Share.twice {k} (pr : Prove F empty k)
     (h : Share S R) (nd : S.Nodup) (sub : S ⊆ gates x y z ++ F)
-    (fr : ¬ Uses F z) (u : z ≠ x) (t : z ≠ y) (neg : R (z,false))
+    (fr : ¬ Uses F z) (u : z ≠ x.1) (t : z ≠ y.1) (neg : R (z,false))
     (a : Count F x y z w) (small : w (negGate x y z) ≤ 1)
     (p : ∀ C, Sim (base F x y) z C (w C)) :
     Prove F empty (F.length + max 1 (w R - 2)) := by
