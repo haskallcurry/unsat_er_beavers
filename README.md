@@ -67,6 +67,11 @@ open Beavers
 
 example {v : Assignment} {x y z : Nat} :
     Models v (gates (x,false) (y,false) z) ↔ v z = !(v x && v y) := models_nand
+example {n m F} (e : Eligible n m F) :
+    ∃ t G, t ≤ 2 * literalCount n F ∧ Eligible (n+t) (m+t) G ∧
+      WidthDegree3 (n+t) G ∧ literalCount (n+t) G ≤ 5 * literalCount n F ∧
+      ∀ r, Refutes G r → Refutes F (r + 6 * literalCount n F) := e.sparsify
+
 example (k : Nat) : Minimum (Simplex.formula k) (Simplex.cost k) := Simplex.minimum k
 example (k : Nat) : Simplex.cost k ≤ B (Simplex.width k) (Simplex.count k) := B_simplex k
 example : B 4 9 = 11 := exact_of_bounds (by decide)
@@ -182,10 +187,25 @@ There are [exactly](Beavers/Quadratic.lean) $2^k n+12(n-k)$ literal occurrences 
 
 Write $L$ for the [total number of input literal occurrences](Beavers/Literals.lean). A literal present in two clauses contributes twice. The signed ER question is whether, for every constant $c$, some minimally unsatisfiable input requires more than $cL$ steps.
 
-[ChargeLimit.lean](Beavers/ChargeLimit.lean) proves that both methods above and below based on common coordinates can certify **at most $L-m+1$** steps. This limits the certificates themselves. The shortest proof of the formula could be longer.
+[ChargeLimit.lean](Beavers/ChargeLimit.lean) proves that both lower-bound methods based on common coordinates can certify **at most $L-m+1$** steps. This limits the certificates themselves. The shortest proof of the formula could be longer.
 
 * For ordered assignments, each positive charge needs an input clause falsified by this assignment and satisfied by every earlier one. The first charge is at most the width of that clause. Each subsequent charge is at most its width minus one.
 * For the rectangle argument with $k$ tracked coordinates, all rows falsifying one input agree on those coordinates. Only clauses of width at least $k$ can be falsified. If there are $b$ such clauses, applying the rectangle inequality to each group of rows bounds every price by $b$. The last price is at most one because no agreement is needed on the empty set of coordinates. The total is at most $1+(k-1)b$ for $k>0$.
+
+### Reducing the literal-count question to sparse inputs
+
+[SuperlinearLiterals](Beavers/Sparsify.lean) asks for arbitrarily large ratios of minimum ER cost to $L$. Lean proves that this is equivalent to superlinear cost in $n$ or in $m$ on the class where **every clause has width at most three and each variable occurs at most three times in total**. The formula remains minimally unsatisfiable and the deficiency $m-n$ is unchanged. This reduction leaves the existence question open.
+
+Two replacements use a fresh variable $z$ and signed literals $x,y$.
+
+| When | Before | After |
+| --- | --- | --- |
+| [A clause is too wide](Beavers/SplitWidth.lean) | $x \lor y \lor C$ | $\neg z \lor x \lor y$ and $z \lor C$ |
+| [A variable occurs too often](Beavers/SplitDegree.lean) | $x \lor C$ and $x \lor D$ | $\neg z \lor x$, $z \lor C$ and $z \lor D$ |
+
+In the second row, at least two of the occurrences have the same sign. Use that signed literal for $x$. The [factoring argument](Beavers/Factor.lean) proves minimality and transfers a refutation back to the original input. For the first row introduce $z \leftrightarrow (x \lor y)$. For the second introduce $z \leftrightarrow (x \lor x)$. In each case two resolutions then supply the rest of the new clauses.
+
+For a clause of width $w$ count $\max(w-3,0)$ and for a variable of degree $d$ count $\max(d-3,0)$. Their [sum](Beavers/Excess.lean) is initially at most $2L$ and drops by exactly one per replacement. After $t$ replacements the formula has $n+t$ variables, $m+t$ clauses and $L+2t\le 5L$ literal occurrences. Any proof of cost $r$ for it gives a proof of cost at most $r+3t\le r+6L$ for the original. Thus a witness exceeding a factor $5c+6$ gives a sparse witness exceeding $c$.
 
 ### Why the table has blank cells
 

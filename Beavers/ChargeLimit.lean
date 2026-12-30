@@ -1,6 +1,5 @@
 import Beavers.CoordinateCost
-import Beavers.Literals
-import Beavers.Number
+import Beavers.LiteralBounds
 
 /-! Limits of the two lower bounds from common coordinates. A bound on
 the value of a certificate says nothing about the existence of short
@@ -9,19 +8,6 @@ namespace Beavers
 open Classical
 
 variable {F : CNF} {n m : Nat} {C : Clause}
-
-private theorem Eligible.width_pos (e : Eligible n m F) (p : 0 < n) (c : C ∈ F) :
-    0 < literalWidth n C := by
-  obtain ⟨D,d,b,h⟩ := e.active 0 p
-  have someLit : ∃ l, C l := by
-    by_cases same : C = D
-    · exact ⟨(0,b),same.symm ▸ h⟩
-    obtain ⟨v,a⟩ := e.essential _ d
-    obtain ⟨l,u,_⟩ := a _ c same
-    exact ⟨l,u⟩
-  obtain ⟨⟨i,s⟩,l⟩ := someLit
-  have t := e.bound i ⟨C,c,s,l⟩
-  exact literalWidth_ge (L := [(i,s)]) (by simp) (by simpa) (by simpa)
 
 namespace Distance
 

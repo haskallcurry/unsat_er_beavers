@@ -51,4 +51,25 @@ theorem literalCount_map {α} {n : Nat} {f : α → Clause} {S : List α} {w}
     change literalWidth n (f a) + literalCount n (S.map f) = _
     rw [t,h a List.mem_cons_self,List.length_cons,Nat.succ_mul,Nat.add_comm]
 
+theorem literalWidth_list {n} {C : Clause} (bound : ∀ l, C l → l.1 < n) :
+    ∃ L : List Lit, L.Nodup ∧ (∀ l ∈ L, l.1 < n) ∧ C = clause L ∧ L.length = literalWidth n C := by
+  let L := (signs n).filter (fun l => decide (C l))
+  have ok (l : Lit) : C l ↔ l ∈ L := by
+    refine ⟨fun h => List.mem_filter.mpr ⟨?_,decide_eq_true h⟩,
+      fun m => of_decide_eq_true (List.mem_filter.mp m).2⟩
+    have := bound l h
+    obtain ⟨i,b⟩ := l
+    cases b <;> simp [signs] at this ⊢ <;> assumption
+  exact ⟨L,(all_literals n).sublist List.filter_sublist,fun l m => bound _ ((ok l).mpr m),
+    funext fun l => propext (ok l),rfl⟩
+
+theorem literalWidth_zero (C : Clause) : literalWidth 0 C = 0 := by
+  simp [literalWidth,signs]
+
+theorem literalWidth_succ (n : Nat) (C : Clause) :
+    literalWidth (n+1) C = literalWidth n C + (if C (n,true) then 1 else 0) +
+      (if C (n,false) then 1 else 0) := by
+  by_cases a : C (n,true) <;> by_cases b : C (n,false) <;>
+    simp [literalWidth,signs,List.range_succ,a,b] <;> omega
+
 end Beavers

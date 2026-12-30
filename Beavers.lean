@@ -1,3 +1,4 @@
+import Beavers.Sparsify
 import Beavers.ChargeLimit
 import Beavers.Signed
 import Beavers.PairCertificate
