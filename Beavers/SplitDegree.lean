@@ -103,8 +103,9 @@ private theorem peel (p : C x) : ∃ D, C = add x D ∧ ¬ D x := by
   simp only [add]
   grind
 
-theorem split_degree (e : Eligible n m F) {i} (big : 3 < degree F i) :
-    ∃ G, Step n m F G := by
+theorem split_degree_named (e : Eligible n m F) {i} (big : 3 < degree F i) :
+    ∃ x C D H, F.Perm (add x C :: add x D :: H) ∧ ¬ C x ∧ ¬ D x ∧
+      Step n m F (add (n,false) (add x empty) :: add (n,true) C :: add (n,true) D :: H) := by
   have sign : ∃ s, 2 ≤ freq F (i,s) := by
     unfold degree at big
     by_cases p : 2 ≤ freq F (i,true)
@@ -115,6 +116,11 @@ theorem split_degree (e : Eligible n m F) {i} (big : 3 < degree F i) :
   obtain ⟨U,rfl,u⟩ := peel c
   obtain ⟨V,rfl,v⟩ := peel d
   rw [degree_perm p] at big
-  exact ⟨_,(separate_repeat (e.perm p) u v big).perm p⟩
+  exact ⟨_,_,_,_,p,u,v,(separate_repeat (e.perm p) u v big).perm p⟩
+
+theorem split_degree (e : Eligible n m F) {i} (big : 3 < degree F i) :
+    ∃ G, Step n m F G := by
+  obtain ⟨_,_,_,_,_,_,_,t⟩ := split_degree_named e big
+  exact ⟨_,t⟩
 
 end Beavers.Factor

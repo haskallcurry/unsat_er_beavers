@@ -85,6 +85,12 @@ example (d : Nat) :
       ∃ s, Resolution.Refutes F s ∧ s < literalCount n F :=
   Projection.near_linear d
 
+example (t : Nat) (p : 0 < t) :
+    ∃ n m F, t < n ∧ Eligible n m F ∧ WidthDegree3 n F ∧
+      literalCount n F ≤ 2*Tseitin.factor*t ∧
+      ∀ G r e, Derive F G r e → empty ∈ G → e ≤ t → 2^t ≤ r :=
+  Tseitin.few_introductions p
+
 example (k : Nat) : Minimum (Simplex.formula k) (Simplex.cost k) := Simplex.minimum k
 example (k : Nat) : Simplex.cost k ≤ B (Simplex.width k) (Simplex.count k) := B_simplex k
 example : B 4 9 = 11 := exact_of_bounds (by decide)
@@ -215,6 +221,25 @@ $$
 For each word, set exactly its selected symbols and indicators to true. This falsifies only its exclusion. Track the indicators common to the clauses it falsifies. If a resolution removes an indicator for two words, the two words agree on that projection. If either word retains a second indicator, the other word must also make that indicator true to falsify the resolvent. Agreement on two different projections forces the words to be identical.
 
 Thus the [first $k-1$ removals](Beavers/LastPivot.lean) per word require separate resolutions. At most $q$ words share a last indicator. This gives [at least](Beavers/ProjectionCost.lean) $(k-1)q^k+q^{k-1}$ resolutions. An [ordinary proof](Beavers/ProjectionUpper.lean) resolves each exclusion against its $k$ implications, then combines the results in a $q$-way tree. Taking $k=4d+4$ and $q=k^2/2$ gives the claimed bounds.
+
+### Exponential cost with a bounded number of introductions
+
+[Tseitin.few_introductions](Beavers/TseitinBound.lean) gives, for every $t>0$, a minimally unsatisfiable CNF with $O(t)$ input literal occurrences, clause width at most three and at most three occurrences of each variable. **Every signed ER refutation using at most $t$ introductions needs at least $2^t$ resolutions.** An output can be reused arbitrarily often.
+
+The explicit constant is large. With $A=3{,}600{,}000{,}000{,}000{,}000$, [Tseitin.tradeoff](Beavers/TseitinBound.lean) gives inputs with $t<n$ and $L \le A t$ such that every refutation with $r$ resolutions and $e$ introductions satisfies
+
+$$
+2^{t+e} \le 3^e r.
+$$
+
+Applying this with parameter $2t$ gives the first statement. [Tseitin.superlinear_bounded](Beavers/TseitinBound.lean) makes the restriction relative to $L$. For any $c$, there are inputs requiring more than $cL$ resolutions whenever $2Ae \le L$. In particular [Resolution.superlinear_literals](Beavers/TseitinBound.lean) settles the literal-count question for ordinary resolution. For unrestricted ER the tradeoff allows a linear number of steps when the proof uses enough introductions.
+
+The proof uses the size-width method of [Ben-Sasson and Wigderson, *Short Proofs Are Narrow*, §§3–4](https://people.inf.ethz.ch/emo/SatSem05/Papers/BensassonWidgerson01.pdf#page=6).
+
+1. [TseitinExpander.lean](Beavers/TseitinExpander.lean) constructs a multigraph on $3s$ vertices with a spanning path, maximum degree 1312 and at most $163s$ edges. Each set of $s$ to $2s$ vertices has at least $s$ outgoing edges. A greedy choice decreases the total weight of deficient cuts by at least $1/32$ each time.
+2. [TseitinParity.lean](Beavers/TseitinParity.lean) requires odd parity at one vertex and even parity elsewhere. Every edge contributes twice, so these requirements are inconsistent. A local assignment keeps each subsystem of at most $s$ equations separately solvable. If fewer than $s$ edges are fixed, a free boundary edge lets us solve any subsystem of up to $2s$ equations. If both answers to a query failed, the union of the two witnessing subsystems would contradict this.
+3. [TseitinCNF.lean](Beavers/TseitinCNF.lean) encodes the parities by chains of XOR constraints. All auxiliary variables and clauses count toward the input. [StrategyCore.lean](Beavers/StrategyCore.lean) extracts a minimal core, and [StrategySparse.lean](Beavers/StrategySparse.lean) splits high-degree variables while preserving the number of simultaneous queries the strategy can answer.
+4. [StrategyWidth.lean](Beavers/StrategyWidth.lean) forces a wide clause in any ordinary proof. [StrategySize.lean](Beavers/StrategySize.lean) repeatedly fixes a sign that satisfies many of these clauses. The number of surviving wide lines halves every fixed number of choices. At least one must survive, forcing exponentially many original lines. [GateElimination.lean](Beavers/GateElimination.lean) then accounts for signed introductions.
 
 ### What the counting arguments can prove about literal occurrences
 

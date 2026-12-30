@@ -1,3 +1,4 @@
+import Beavers.TseitinBound
 import Beavers.GateElimination
 import Beavers.ProjectionBound
 import Beavers.Sparsify
