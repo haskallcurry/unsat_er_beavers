@@ -215,6 +215,8 @@ theorem B_five_nine : B 5 9 = 13 := exact_of_bounds (by decide)
 
 theorem B_five_ten : B 5 10 = 15 := exact_of_bounds (by decide)
 
+theorem B_seven_ten : B 7 10 = 15 := exact_of_bounds (by decide)
+
 theorem B_six_nine : B 6 9 = 13 := exact_of_bounds (by decide)
 
 theorem B_nine_upper (n) : B n 9 ≤ 13 := by
@@ -300,15 +302,15 @@ theorem small_iff {n m F k} (e : Eligible n m F) (h : n ≤ 4 ∨ m ≤ 9) :
   obtain ⟨a,b⟩ := small_size e.feasible h
   exact iff_of_upper e (Or.inl (Nat.le_trans (le_upper n m) ((small_table n a m b).2 h)))
 
-/-- The two unresolved columns in the ten-clause row are the only
-possible exceptions to per-formula equality through ten clauses. -/
-theorem ten_iff {n F k} (e : Eligible n 10 F) (h : n ≠ 6 ∧ n ≠ 7) :
+/-- At ten clauses only the six-variable column could have a strict
+improvement from introductions. -/
+theorem ten_iff {n F k} (e : Eligible n 10 F) (h : n ≠ 6) :
     Beavers.Refutes F k ↔ Refutes F k := by
   have ok := e.feasible
   simp [feasible] at ok
-  have : ∀ i ∈ List.range 10, i ≠ 6 → i ≠ 7 → upper i 10 ≤ 15 := by decide +kernel
+  have : ∀ i ∈ List.range 10, i ≠ 6 → upper i 10 ≤ 15 := by decide +kernel
   exact iff_of_upper e (Or.inr ⟨by decide,Nat.le_trans (le_upper n 10)
-    (this n (List.mem_range.mpr ok.1) h.1 h.2)⟩)
+    (this n (List.mem_range.mpr ok.1) h)⟩)
 
 theorem B_clauses (n m) : B n m ≤ Small.cap m := by
   apply (B_spec n m).2

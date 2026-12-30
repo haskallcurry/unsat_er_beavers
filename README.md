@@ -18,13 +18,13 @@ Every entry is verified in Lean for **both ER and ordinary resolution**. A singl
 | 7 |  |  | 6 | 8 | 9 | 6 |  |  |  |  |  |  |
 | 8 |  |  | 7 | 11 | 10 | 11 | 7 |  |  |  |  |  |
 | 9 |  |  |  | 11 | 13 | 13 | 13 | 8 |  |  |  |  |
-| 10 |  |  |  | 11 | 15 | 15–20 | 15–17 | 15 | 9 |  |  |  |
+| 10 |  |  |  | 11 | 15 | 15–20 | 15 | 15 | 9 |  |  |  |
 | 11 |  |  |  | 11 | 15–20 | 16–23 | 17–25 | 16–20 | 17 | 10 |  |  |
-| 12 |  |  |  | 12 | 15–23 | 17–27 | 17–32 | 21–31 | 17–29 | 19 | 11 |  |
-| 13 |  |  |  | 13 | 16–23 | 18–32 | 18–41 | 21–43 | 23–36 | 19–33 | 21 | 12 |
-| 14 |  |  |  | 13 | 17–23 | 19–37 | 19–48 | 21–53 | 23–52 | 27–47 | 21–37 | 23 |
-| 15 |  |  |  | 14 | 18–25 | 20–41 | 20–53 | 21–67 | 24–75 | 27–66 | 29–54 | 23–41 |
-| 16 |  |  |  | 15 | 19–25 | 21–47 | 21–61 | 22–83 | 25–87 | 27–89 | 29–81 | 33–67 |
+| 12 |  |  |  | 12 | 15–23 | 17–27 | 17–32 | 21–29 | 17–29 | 19 | 11 |  |
+| 13 |  |  |  | 13 | 16–23 | 18–32 | 18–41 | 21–41 | 23–36 | 19–33 | 21 | 12 |
+| 14 |  |  |  | 13 | 17–23 | 19–37 | 19–48 | 21–53 | 23–50 | 27–47 | 21–37 | 23 |
+| 15 |  |  |  | 14 | 18–25 | 20–41 | 20–53 | 21–67 | 24–71 | 27–66 | 29–54 | 23–41 |
+| 16 |  |  |  | 15 | 19–25 | 21–47 | 21–61 | 22–83 | 25–86 | 27–87 | 29–81 | 33–67 |
 
 The command `lake exe bounds --table` prints this table. [feasible_iff](Beavers/Number.lean) proves the blank-cell rule. The certificate checks run in the Lean kernel.
 
@@ -40,7 +40,7 @@ $$
 
 Why does the comparison hold through nine clauses? At cost at most $m+3$, an indispensable introduction leaves just $m+2$ resolutions to combine $m$ inputs and three gate clauses. This leaves no room for reuse. [TreeGate.lean](Beavers/TreeGate.lean) eliminates the gate by expanding $z$ to $x\lor y$ and passing the resulting clause to the branch that uses $\neg z$. For nine clauses the ordinary upper bound is 13, so every possible improvement would cost at most 12 and admit this transformation.
 
-For ten clauses, [Resolution.short_ten_iff](Beavers/Resolution.lean) covers all proofs costing at most **14** steps. This proves equality for each formula in the ten-clause row except possibly in columns 6 and 7. A strict improvement there would require an ordinary minimum of at least **16** steps.
+For ten clauses, [Resolution.short_ten_iff](Beavers/Resolution.lean) covers all proofs costing at most **14** steps. Together with the upper bounds, this proves equality for every ten-clause formula in the table except possibly those on **six variables**. A strict improvement there would require an ordinary minimum of at least **16** steps.
 
 The extra step permits a single shared line. If it contains no $\neg z$, derive its expansion once and reuse it. Otherwise [SharedGate.lean](Beavers/SharedGate.lean) shows how to derive the line twice, while [GateSplit.lean](Beavers/GateSplit.lean) shows how to run the rest of the proof twice. The latter first sets $z$ to false to derive $x\lor y$, expands the shared line once, and sets $z$ to true to finish. For $m\le10$ the cheaper construction fits in $m+4$ steps.
 
@@ -72,6 +72,8 @@ example : B 5 8 = 10 := B_five_eight
 example : B 5 9 = 13 := B_five_nine
 example : B 6 9 = 13 := B_six_nine
 example : B 5 10 = 15 := B_five_ten
+example : B 7 10 = 15 := B_seven_ten
+example : Resolution.B 7 10 = 15 := Resolution.exact_of_bounds (by decide)
 example : Resolution.B 5 10 = 15 := Resolution.exact_of_bounds (by decide)
 example (n m : Nat) : B n m ≤ Resolution.B n m := Resolution.er_le n m
 example (n : Nat) : B n 9 = Resolution.B n 9 := Resolution.eq_small (Or.inr (by decide))
@@ -79,6 +81,8 @@ example {n F k} (e : Eligible n 9 F) : Refutes F k ↔ Resolution.Refutes F k :=
   Resolution.small_iff e (Or.inr (by decide))
 example {n F} (e : Eligible n 10 F) : Refutes F 14 ↔ Resolution.Refutes F 14 :=
   Resolution.short_ten_iff e (by decide) (by decide)
+example {n F k} (e : Eligible n 10 F) (h : n ≠ 6) : Refutes F k ↔ Resolution.Refutes F k :=
+  Resolution.ten_iff e h
 example : B 5 10 ≤ B 5 11 := B_mono_clauses (by decide) (by decide)
 example (n : Nat) : B n 9 ≤ 13 := B_nine_upper n
 example : 33 ≤ B 12 16 := B_twin_cycle (n := 12) (by decide)
@@ -138,7 +142,7 @@ The CLI also uses these bounds beyond the table.
 | $n=4$, $8\le m\le11$ | $11$ | `B_four_plateau` |
 | $n=5$, $m=8$ | $10$ | `B_five_eight` |
 | $5\le n\le7$, $m=9$ | $13$ | `B_nine_plateau` |
-| $n=5$, $m=10$ | $15$ | `B_five_ten` |
+| $n=5$ or $7$, $m=10$ | $15$ | `B_five_ten`, `B_seven_ten` |
 | $m+2\ge2^n$ | $m-1$ | `B_near` |
 | $n\ge3$, $m=2^n-3$ | $2^n-3$ | `B_minus_three` |
 | $n\ge4$, $m=2^n-4$ | $2^n-4$ | `B_minus_four` |
@@ -235,7 +239,7 @@ Here all four-step prefixes already admit nine-point certificates. The [same pai
 
 [SixNineUpper.lean](Beavers/SixNineUpper.lean) proves the matching upper bound and combines all cases to give **at most 13 steps for any nine clauses**. The six-variable case starts by ruling out units and variables occurring only once in one sign. If every clause has width at least three, [SixNineWide.lean](Beavers/SixNineWide.lean) shows that a hypothetical counterexample has at most five occurrences per variable. Some sign occurs three times. Splitting on it leaves six clauses on five variables, with at most two clauses shortened. Their faces can just cover the cube, so they must partition it. [Partition.lean](Beavers/Partition.lean) proves that a partition into $n+1$ faces using all $n$ coordinates fixes some coordinate in every face. That would give six occurrences of one variable.
 
-With a binary clause, [CoverSixSymmetry.lean](Beavers/CoverSixSymmetry.lean) reduces the initial triples to 41 patterns. The search tracks which clauses can cover an uncovered assignment and which can supply a missing literal. [CoverSixReserve.lean](Beavers/CoverSixReserve.lean) counts how many clauses are needed when these sets of candidates are disjoint. If only one slot remains, all requirements outside those sets must be met by the same clause. [CoverSixSound.lean](Beavers/CoverSixSound.lean) verifies the search, and [CoverTree.lean](Beavers/CoverTree.lean) checks the proofs, allowing later trees to reuse earlier results. Run `python3 tools/cover6.py` to regenerate the hints.
+With a binary clause, [CoverSixSymmetry.lean](Beavers/CoverSixSymmetry.lean) reduces the initial triples to 41 patterns. The search tracks which clauses can cover an uncovered assignment and which can supply a missing literal. [CoverReserve.lean](Beavers/CoverReserve.lean) counts how many clauses are needed when these sets of candidates are disjoint. If only one slot remains, all requirements outside those sets must be met by the same clause. [CoverDemandSound.lean](Beavers/CoverDemandSound.lean) verifies the search, and [CoverTree.lean](Beavers/CoverTree.lean) checks the proofs, allowing later trees to reuse earlier results. Run `python3 tools/cover6.py` to regenerate the hints.
 
 ### Ten clauses on five, six and seven variables
 
@@ -274,9 +278,19 @@ The [seven-variable example](Beavers/SevenTen.lean) also needs **at least 15 ER 
 
 [SevenTenSteps.lean](Beavers/SevenTenSteps.lean) checks 16 first moves up to symmetry. The search uses 91 ten-point certificates after five resolutions. For the remaining branches, it uses 66 nine-point, 15 eight-point and four seven-point certificates after six, seven and eight resolutions respectively. [PackedCertificate.lean](Beavers/PackedCertificate.lean) stores each packing with the maximal faces of weight one. [PackedRank.lean](Beavers/PackedRank.lean) reconstructs the weights and checks their inequalities in parallel using bit operations. Run `python3 tools/seven_ten.py` to regenerate the hints.
 
-The upper bounds $B(7,10)\le17$ and $B(8,11)\le20$ use [OneConflict.lean](Beavers/OneConflict.lean). In a minimal problem with one more clause than variables, two clauses must conflict if their private assignments span their respective faces. To see this, contract a variable occurring only once in each sign. If the two clauses do not already conflict on it, both can be kept and no new active literal appears on either one. Repeat in the smaller problem.
+The preliminary upper bounds $B(7,10)\le17$ and $B(8,11)\le20$ use [OneConflict.lean](Beavers/OneConflict.lean). In a minimal problem with one more clause than variables, two clauses must conflict if their private assignments span their respective faces. To see this, contract a variable occurring only once in each sign. If the two clauses do not already conflict on it, both can be kept and no new active literal appears on either one. Repeat in the smaller problem.
 
 [ThreeSplit.lean](Beavers/ThreeSplit.lean) applies this to a split on the most frequent literal. When one branch has deficiency one and the other deletes two clauses, those two clauses retain their private assignments on the first branch. They therefore conflict. Unless another variable already gives a cheap split, the conflicting variable has a sign occurring at most once in the second branch. This saves one resolution by [HardTwo.lean](Beavers/HardTwo.lean). [SevenTenUpper.lean](Beavers/SevenTenUpper.lean) handles the remaining case where all signs occur twice by finding a binary clause and eliminating one of its variables.
+
+### Why seven variables and ten clauses take exactly fifteen steps
+
+The [matching upper bound](Beavers/SevenTenExact.lean) starts by saturating the formula. [SevenTenStructure.lean](Beavers/SevenTenStructure.lean) shows that in a hypothetical counterexample every literal occurs two to four times. If one sign occurs at least three times, its opposite occurs exactly twice. Setting the frequent sign true leaves a minimal problem with one more clause than active variables.
+
+A minimal input with $s$ clauses refuted in $s-1$ resolutions leaves no room for reuse. Removing the last pivot makes each of its two parents exclude the entire smaller cube. Under resolution the number of assignments excluded by a clause is at most the sum for its parents. Thus on the smaller cube the input faces, counted with multiplicity, must cover at least twice its size. [RootVolume.lean](Beavers/RootVolume.lean) proves this also when the list of free variables includes unused coordinates.
+
+If every clause has width at least three, apply this test after setting a most frequent sign true. On the five remaining coordinates, the required total is at least 64. A surviving clause contributes at most 4 points, plus 8 for containing the first pivot and 4 for containing the last. [SevenTenWide.lean](Beavers/SevenTenWide.lean) shows that equality is necessary. It rules out frequency four and forces every clause to be ternary, with at least three variables of degree five. That would give at least $3\cdot5+4\cdot4=31$ occurrences in ten ternary clauses.
+
+With a binary clause, [CoverSevenSymmetry.lean](Beavers/CoverSevenSymmetry.lean) gives 74 starting triples. [CoverSevenSplit.lean](Beavers/CoverSevenSplit.lean) checks further signed permutations that preserve the selected faces. The [remaining search](Beavers/CoverSevenCases.lean) checks 9,912 completed covers. For 50 of them the certificate first derives one or two clauses that can be reused. All certificates cost at most 15 resolutions. Run `python3 tools/cover7.py` with Python 3.10+ and a C++20 compiler supporting 128-bit integers to regenerate the hints. Lean and Lake alone suffice to verify them.
 
 ### Other proof ideas
 

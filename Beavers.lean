@@ -32,7 +32,8 @@ example : B 5 9 = 13 := B_five_nine
 example : B 6 9 = 13 := B_six_nine
 example : B 5 10 = 15 := B_five_ten
 example : 15 ≤ B 6 10 := (bounds 6 10).1
-example : 15 ≤ B 7 10 := (bounds 7 10).1
+example : B 7 10 = 15 := B_seven_ten
+example : Resolution.B 7 10 = 15 := Resolution.exact_of_bounds (by decide)
 example : 15 ≤ B 5 11 := (bounds 5 11).1
 example : B 12 13 = 12 := exact_of_bounds (by decide)
 example : B 12 14 = 23 := exact_of_bounds (by decide)
@@ -53,7 +54,7 @@ example {n F k} (e : Eligible n 9 F) : Refutes F k ↔ Resolution.Refutes F k :=
 
 example {n F} (e : Eligible n 10 F) : Refutes F 14 ↔ Resolution.Refutes F 14 :=
   Resolution.short_ten_iff e (by decide) (by decide)
-example {F k} (e : Eligible 5 10 F) : Refutes F k ↔ Resolution.Refutes F k :=
+example {F k} (e : Eligible 7 10 F) : Refutes F k ↔ Resolution.Refutes F k :=
   Resolution.ten_iff e (by decide)
 
 end Beavers
