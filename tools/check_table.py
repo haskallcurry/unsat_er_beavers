@@ -33,6 +33,7 @@ def check_table(readme):
             lo, *rest = map(int, cell.split("–"))
             assert m-1 <= lo <= 2**n-1
             if rest:
+                assert n > 4 and m > 10, (n, m, cell)
                 hi, = rest
                 assert lo < hi <= 2**n-1
                 assert result == f"{lo} ≤ B({n}, {m}) ≤ {hi}"

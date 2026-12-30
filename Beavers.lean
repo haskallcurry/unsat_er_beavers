@@ -31,7 +31,8 @@ example : B 7 8 = 7 := exact_of_bounds (by decide)
 example : B 5 9 = 13 := B_five_nine
 example : B 6 9 = 13 := B_six_nine
 example : B 5 10 = 15 := B_five_ten
-example : 16 ≤ B 6 10 := (bounds 6 10).1
+example : B 6 10 = 16 := B_six_ten
+example : Resolution.B 6 10 = 16 := Resolution.B_six_ten
 example : B 7 10 = 15 := B_seven_ten
 example : Resolution.B 7 10 = 15 := Resolution.exact_of_bounds (by decide)
 example : 15 ≤ B 5 11 := (bounds 5 11).1
@@ -48,7 +49,7 @@ example : 21 ≤ B 6 16 := (bounds 6 16).1
 example : Resolution.B 5 10 = 15 := Resolution.exact_of_bounds (by decide)
 example : 33 ≤ Resolution.B 12 16 := (Resolution.bounds 12 16).1
 example : Resolution.B 12 16 ≤ 67 := (Resolution.bounds 12 16).2
-example (n : Nat) : B n 9 = Resolution.B n 9 := Resolution.eq_small (Or.inr (by decide))
+example {n m : Nat} (h : m ≤ 10) : B n m = Resolution.B n m := Resolution.eq_small (Or.inr h)
 example {n F k} (e : Eligible n 9 F) : Refutes F k ↔ Resolution.Refutes F k :=
   Resolution.small_iff e (Or.inr (by decide))
 

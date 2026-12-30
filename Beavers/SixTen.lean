@@ -26,6 +26,9 @@ theorem obstruction : TwoObstruction formula := by
     (p := (2,3)) (q := (0,1)) instance_ok
   all_goals decide +kernel
 
-theorem lower : 16 ≤ B 6 10 := Blocks.lower_of_two instance_ok ordinary obstruction
+theorem cost {k} (p : Refutes formula k) : 16 ≤ k :=
+  Blocks.cost_of_two instance_ok ordinary obstruction p
+
+theorem lower : 16 ≤ B 6 10 := cost ((B_spec 6 10).1 _ instance_ok)
 
 end Beavers.Certificate.SixTen

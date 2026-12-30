@@ -60,12 +60,12 @@ theorem two_obstruction {Z' p q} (e : Eligible n m (inputs.map (decode n)))
   · exact certified e pts b f u v (includes_except l (hit ▸ diff)) s
   exact certified e pts a f u v (includes_except k hit) s
 
-theorem lower_of_two {F} (e : Eligible n m F) (no : ¬ Prefix.Cheap F (m+6))
-    (h : TwoObstruction F) : m+6 ≤ B n m := by
+theorem cost_of_two {F k} (e : Eligible n m F) (no : ¬ Prefix.Cheap F (m+6))
+    (h : TwoObstruction F) (p : Refutes F k) : m+6 ≤ k := by
   apply Nat.le_of_not_gt
   intro short
-  obtain ⟨G,r,f,d,a,l⟩ := (B_spec n m).1 _ e
-  obtain ⟨J,t,p,j,k⟩ := ordinary_of_two e.toHard h d a (by rw [e.size]; omega)
+  obtain ⟨G,r,f,d,a,l⟩ := p
+  obtain ⟨J,t,p,j,b⟩ := ordinary_of_two e.toHard h d a (by rw [e.size]; omega)
   exact no ⟨J,t,p,j,by omega⟩
 
 end Beavers.Certificate.Blocks

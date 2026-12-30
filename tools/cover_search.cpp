@@ -1,5 +1,5 @@
-// Look for covers of the binary case using seven coordinates. Each output
-// stream is a sequence of hints for the kernel, not a trusted search result.
+// Generate hints for ten-clause covers on six or seven variables.
+// Lean verifies the search and each proposed resolution proof.
 #include <algorithm>
 #include <array>
 #include <bit>
@@ -12,8 +12,13 @@
 #include <vector>
 using namespace std;
 
-constexpr int n = 7, N = 1 << n, K = 2172, T = N + 2 * n, m = 10;
+constexpr int n = DIM, N = 1 << n, K = n == 7 ? 2172 : 716, T = N + 2 * n, m = 10;
+static_assert(n == 6 || n == 7);
+constexpr int budget = n == 7 ? 15 : 16;
+constexpr int clippedTag = N + 4 * n, groupTag = clippedTag + 8;
+constexpr int protectTag = 192; // Six-variable queries only.
 using Points = __uint128_t;
+constexpr Points all = ~Points(0) >> (128 - N);
 using Mask = bitset<K>;
 using Word = array<int, m + 2>;
 Points halves[n], faces[K];
@@ -38,7 +43,7 @@ int first(Points p) {
 }
 
 vector<int> paths;
-void init() {
+void init(bool wide) {
     for (int j = 0; j < n; ++j)
         for (int v = 0; v < N; ++v)
             if ((v >> j) & 1)
@@ -55,8 +60,9 @@ void init() {
             int i = count++;
             slots[c] = i;
             codes[i] = c;
-            universe.set(i);
-            Points p = ~Points(0);
+            if (!wide || w >= 3)
+                universe.set(i);
+            Points p = all;
             for (int j = 0; j < 2 * n; ++j)
                 if ((c >> j) & 1) {
                     p &= j < n ? halves[j] : ~halves[j - n];
@@ -144,17 +150,19 @@ void certificate(int last) {
     a.solve(inputs, 2);
     vector<int> proof;
     auto write = [&](int steps) {
-        int bytes = steps == 0 ? 20 : 25;
+        // Six axes and ten input indices fit exactly into four bits.
+        int width = steps == 0 && n == 6 ? 4 : 5;
+        int bytes = (n == 6 ? 17 : 20) + (steps ? (n == 6 ? 9 : 5) : 0);
         uint64_t acc = steps;
         int bits = 2;
         for (int j = 0; j < steps; ++j) {
             acc |= uint64_t(inputs[1 - j]) << bits;
-            bits += 14;
+            bits += 2 * n;
         }
         int start = stream.size();
         for (int t : proof) {
             acc |= uint64_t(t) << bits;
-            bits += 5;
+            bits += width;
             while (bits >= 8)
                 stream.push_back(acc & 255), bits -= 8, acc >>= 8;
         }
@@ -164,18 +172,18 @@ void certificate(int last) {
             throw runtime_error("long proof");
         stream.resize(start + bytes);
     };
-    if (a.cost[0] <= 15) {
+    if (a.cost[0] <= budget) {
         a.emit(0, proof);
         write(0);
         return;
     }
     ++reuse;
-    auto first = a.useful(15);
+    auto first = a.useful(budget);
     for (int k = 1; k <= 2; ++k)
         for (auto [x, i] : first) {
             inputs[1] = i;
             b.solve(inputs, 1);
-            if (x + b.cost[0] <= 15) {
+            if (x + b.cost[0] <= budget) {
                 a.emit(i, proof);
                 b.emit(0, proof);
                 write(1);
@@ -183,10 +191,10 @@ void certificate(int last) {
             }
             if (k == 1)
                 continue;
-            for (auto [y, j] : b.useful(15 - x)) {
+            for (auto [y, j] : b.useful(budget - x)) {
                 inputs[0] = j;
                 c.solve(inputs, 0);
-                if (x + y + c.cost[0] <= 15) {
+                if (x + y + c.cost[0] <= budget) {
                     a.emit(i, proof);
                     b.emit(j, proof);
                     c.emit(0, proof);
@@ -214,7 +222,7 @@ struct Query {
         else {
             if (group.size() > 5 || targets.empty() || targets.size() > 15)
                 throw runtime_error("query");
-            stream.push_back(164 + group.size() * 15 + targets.size() - 1);
+            stream.push_back(groupTag + group.size() * 15 + targets.size() - 1);
             stream.insert(stream.end(), group.begin(), group.end());
             stream.insert(stream.end(), targets.begin(), targets.end());
         }
@@ -274,6 +282,67 @@ Query plan(Points live, const Mask &avail, int once, int twice, int left) {
     return best;
 }
 
+// A clause needs a private vertex on either side of every free
+// coordinate. When a side has at most four candidates, intersect
+// their rows to identify choices that would erase all of them.
+struct Blocked {
+    int tag;
+    Mask invalid;
+};
+
+Query protectedPlan(int k, Points live, Mask avail, int once, int twice, Points shared) {
+    auto base = plan(live, avail, once, twice, m - k);
+    if (n != 6 || !base.size)
+        return base;
+    vector<Blocked> cuts;
+    Mask kept = avail;
+    for (int j = k - 1; j >= 0; --j) {
+        int i = chosen[j];
+        Points still = faces[i] & ~shared;
+        for (int l = 0; l < n; ++l) {
+            if (codes[i] & ((1 + N) << l))
+                continue;
+            for (int sign = 0; sign < 2; ++sign) {
+                Points side = still & (sign ? halves[l] : ~halves[l]);
+                if (!side || popcount(uint64_t(side)) > 4)
+                    continue;
+                Mask invalid = rows[first(side)];
+                for (side &= side - 1; side; side &= side - 1)
+                    invalid &= rows[first(side)];
+                if ((invalid & kept).none())
+                    continue;
+                cuts.push_back({2 * n * (k - 1 - j) + l + n * sign, invalid});
+                kept &= ~invalid;
+            }
+        }
+    }
+    if (cuts.empty())
+        return base;
+    auto improved = plan(live, kept, once, twice, m - k);
+    if (improved.size >= base.size)
+        return base;
+
+    // Include only the exclusions needed for this query. The original
+    // options are passed on to the children, as in Grid.search.
+    vector<int> hints;
+    while (!cuts.empty()) {
+        auto cut = cuts.back();
+        cuts.pop_back();
+        Mask trial = avail;
+        for (const auto &other : cuts)
+            trial &= ~other.invalid;
+        if (plan(live, trial, once, twice, m - k).size > improved.size) {
+            hints.push_back(cut.tag);
+            avail &= ~cut.invalid;
+        }
+    }
+    if (hints.empty() || protectTag + hints.size() > 256)
+        throw runtime_error("invalid number of exclusions");
+    stream.push_back(protectTag + hints.size() - 1);
+    stream.insert(stream.end(), hints.begin(), hints.end());
+    return plan(live, avail, once, twice, m - k);
+}
+
 int nodes, maxWidth;
 void search(int k, Points live, Mask avail, int once, int twice) {
     ++nodes;
@@ -294,11 +363,11 @@ void search(int k, Points live, Mask avail, int once, int twice) {
     for (int j = k - 1; j >= 0; --j) {
         int i = chosen[j];
         if (hull(faces[i] & ~shared) != codes[i]) {
-            stream.push_back(156 + k - 1 - j);
+            stream.push_back(clippedTag + k - 1 - j);
             return;
         }
     }
-    auto query = plan(live, avail, once, twice, m - k);
+    auto query = protectedPlan(k, live, avail, once, twice, shared);
     maxWidth = max(maxWidth, query.size);
     query.emit();
     if (!query.size)
@@ -316,12 +385,12 @@ void search(int k, Points live, Mask avail, int once, int twice) {
 // in estimate mode to choose economical splits, then asks for the proofs.
 int main(int argc, char **argv) {
     estimate = argc > 1 && string_view(argv[1]) == "--estimate";
-    init();
+    init(argc > 2 && string_view(argv[2]) == "--wide");
     int count;
     while (cin >> count) {
         if (count < 3 || count > m - 1)
             throw runtime_error("prefix length");
-        Points p = ~Points(0);
+        Points p = all;
         Mask avail = universe;
         int once = 0, twice = 0;
         for (int k = count - 1; k >= 0; --k) {

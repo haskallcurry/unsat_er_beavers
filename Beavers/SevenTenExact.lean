@@ -17,7 +17,8 @@ theorem seven_ten_fifteen : CoreCost 7 10 15 := by
   have bad : SevenTen.Bad G A L := ⟨high,dim,hard⟩
   obtain ⟨C,c,u⟩ := bad.binary
   have input : Cover.Input G A L := ⟨g,sat,bad.full,high.no⟩
-  exact hard (input.binary_of_roots (n := 6) Cover.Seven.representative Cover.Seven.checked
+  exact hard (input.binary_of_roots (n := 6) Cover.Seven.representative
+    (fun R m => Cover.Seven.handles (Cover.Seven.checked R m))
     (e.trans len) (by decide) dim c u)
 
 end Beavers.Small

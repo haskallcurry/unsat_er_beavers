@@ -18,13 +18,13 @@ Every entry is verified in Lean for **both ER and ordinary resolution**. A singl
 | 7 |  |  | 6 | 8 | 9 | 6 |  |  |  |  |  |  |
 | 8 |  |  | 7 | 11 | 10 | 11 | 7 |  |  |  |  |  |
 | 9 |  |  |  | 11 | 13 | 13 | 13 | 8 |  |  |  |  |
-| 10 |  |  |  | 11 | 15 | 16–20 | 15 | 15 | 9 |  |  |  |
+| 10 |  |  |  | 11 | 15 | 16 | 15 | 15 | 9 |  |  |  |
 | 11 |  |  |  | 11 | 15–20 | 16–23 | 17–25 | 16–20 | 17 | 10 |  |  |
-| 12 |  |  |  | 12 | 15–23 | 17–27 | 18–32 | 21–29 | 17–29 | 19 | 11 |  |
-| 13 |  |  |  | 13 | 16–23 | 18–32 | 19–41 | 21–41 | 23–36 | 19–33 | 21 | 12 |
-| 14 |  |  |  | 13 | 17–23 | 19–37 | 20–48 | 21–53 | 23–50 | 27–47 | 21–37 | 23 |
-| 15 |  |  |  | 14 | 18–25 | 20–41 | 21–53 | 21–67 | 24–71 | 27–66 | 29–54 | 23–41 |
-| 16 |  |  |  | 15 | 19–25 | 21–47 | 22–61 | 22–83 | 25–86 | 27–87 | 29–81 | 33–67 |
+| 12 |  |  |  | 12 | 15–23 | 17–27 | 18–28 | 21–29 | 17–29 | 19 | 11 |  |
+| 13 |  |  |  | 13 | 16–23 | 18–32 | 19–37 | 21–41 | 23–36 | 19–33 | 21 | 12 |
+| 14 |  |  |  | 13 | 17–23 | 19–37 | 20–47 | 21–51 | 23–50 | 27–47 | 21–37 | 23 |
+| 15 |  |  |  | 14 | 18–25 | 20–41 | 21–51 | 21–63 | 24–71 | 27–66 | 29–53 | 23–41 |
+| 16 |  |  |  | 15 | 19–25 | 21–47 | 22–61 | 22–76 | 25–83 | 27–87 | 29–81 | 33–67 |
 
 The command `lake exe bounds --table` prints this table. [feasible_iff](Beavers/Number.lean) proves the blank-cell rule. The certificate checks run in the Lean kernel.
 
@@ -36,11 +36,11 @@ $$
 \mathrm{lower}(n,m) \le B(n,m) \le B_{\mathrm{Res}}(n,m) \le \mathrm{upper}(n,m).
 $$
 
-[Resolution.B](Beavers/Resolution.lean) uses the same eligible formulas and counts only resolutions. With at most nine clauses or at most four variables, [Resolution.small_iff](Beavers/Bounds.lean) proves equality of the minimum costs for **each individual formula**. In general, [Resolution.gap](Beavers/Resolution.lean) shows that a strict gap requires at least $m+4$ steps for the ER maximum and $m+5$ for the ordinary maximum.
+[Resolution.B](Beavers/Resolution.lean) uses the same eligible formulas and counts only resolutions. [Resolution.eq_small](Beavers/Bounds.lean) proves that the maxima agree for **at most ten clauses or at most four variables**. In general, [Resolution.gap](Beavers/Resolution.lean) shows that a strict gap requires at least $m+4$ steps for the ER maximum and $m+5$ for the ordinary maximum.
 
-Why does the comparison hold through nine clauses? At cost at most $m+3$, an indispensable introduction leaves just $m+2$ resolutions to combine $m$ inputs and three gate clauses. This leaves no room for reuse. [TreeGate.lean](Beavers/TreeGate.lean) eliminates the gate by expanding $z$ to $x\lor y$ and passing the resulting clause to the branch that uses $\neg z$. For nine clauses the ordinary upper bound is 13, so every possible improvement would cost at most 12 and admit this transformation.
+[Resolution.small_iff](Beavers/Bounds.lean) proves equality of the minimum costs for **each individual formula** with at most nine clauses or at most four variables. At cost at most $m+3$, an indispensable introduction leaves just $m+2$ resolutions to combine $m$ inputs and three gate clauses. This leaves no room for reuse. [TreeGate.lean](Beavers/TreeGate.lean) eliminates the gate by expanding $z$ to $x\lor y$ and passing the resulting clause to the branch that uses $\neg z$. For nine clauses the ordinary upper bound is 13, so every possible improvement would cost at most 12 and admit this transformation.
 
-For ten clauses, [Resolution.short_ten_iff](Beavers/Resolution.lean) covers all proofs costing at most **14** steps. Together with the upper bounds, this proves equality for every ten-clause formula in the table except possibly those on **six variables**. A strict improvement there would require an ordinary minimum of at least **16** steps.
+For ten clauses, [Resolution.short_ten_iff](Beavers/Resolution.lean) covers all proofs costing at most **14** steps. Together with the upper bounds, [Resolution.ten_iff](Beavers/Bounds.lean) proves equality for every ten-clause formula except possibly those on **six variables**. The only possible saving there is from **16** ordinary steps to **15** ER steps. The six-variable witness below needs 16 in both systems.
 
 The extra step permits a single shared line. If it contains no $\neg z$, derive its expansion once and reuse it. Otherwise [SharedGate.lean](Beavers/SharedGate.lean) shows how to derive the line twice, while [GateSplit.lean](Beavers/GateSplit.lean) shows how to run the rest of the proof twice. The latter first sets $z$ to false to derive $x\lor y$, expands the shared line once, and sets $z$ to true to finish. For $m\le10$ the cheaper construction fits in $m+4$ steps.
 
@@ -72,12 +72,13 @@ example : B 5 8 = 10 := B_five_eight
 example : B 5 9 = 13 := B_five_nine
 example : B 6 9 = 13 := B_six_nine
 example : B 5 10 = 15 := B_five_ten
-example : 16 ≤ B 6 10 := (bounds 6 10).1
+example : B 6 10 = 16 := B_six_ten
+example : Resolution.B 6 10 = 16 := Resolution.B_six_ten
 example : B 7 10 = 15 := B_seven_ten
 example : Resolution.B 7 10 = 15 := Resolution.exact_of_bounds (by decide)
 example : Resolution.B 5 10 = 15 := Resolution.exact_of_bounds (by decide)
 example (n m : Nat) : B n m ≤ Resolution.B n m := Resolution.er_le n m
-example (n : Nat) : B n 9 = Resolution.B n 9 := Resolution.eq_small (Or.inr (by decide))
+example {n m : Nat} (h : m ≤ 10) : B n m = Resolution.B n m := Resolution.eq_small (Or.inr h)
 example {n F k} (e : Eligible n 9 F) : Refutes F k ↔ Resolution.Refutes F k :=
   Resolution.small_iff e (Or.inr (by decide))
 example {n F} (e : Eligible n 10 F) : Refutes F 14 ↔ Resolution.Refutes F 14 :=
@@ -144,6 +145,7 @@ The CLI also uses these bounds beyond the table.
 | $n=5$, $m=8$ | $10$ | `B_five_eight` |
 | $5\le n\le7$, $m=9$ | $13$ | `B_nine_plateau` |
 | $n=5$ or $7$, $m=10$ | $15$ | `B_five_ten`, `B_seven_ten` |
+| $n=6$, $m=10$ | $16$ | `B_six_ten` |
 | $m+2\ge2^n$ | $m-1$ | `B_near` |
 | $n\ge3$, $m=2^n-3$ | $2^n-3$ | `B_minus_three` |
 | $n\ge4$, $m=2^n-4$ | $2^n-4$ | `B_minus_four` |
@@ -242,7 +244,7 @@ Here all four-step prefixes already admit nine-point certificates. The [same pai
 
 With a binary clause, [CoverSixSymmetry.lean](Beavers/CoverSixSymmetry.lean) reduces the initial triples to 41 patterns. The search tracks which clauses can cover an uncovered assignment and which can supply a missing literal. [CoverReserve.lean](Beavers/CoverReserve.lean) counts how many clauses are needed when these sets of candidates are disjoint. If only one slot remains, all requirements outside those sets must be met by the same clause. [CoverDemandSound.lean](Beavers/CoverDemandSound.lean) verifies the search, and [CoverTree.lean](Beavers/CoverTree.lean) checks the proofs, allowing later trees to reuse earlier results. Run `python3 tools/cover6.py` to regenerate the hints.
 
-### Ten clauses on five, six and seven variables
+### Why five variables and ten clauses take exactly fifteen steps
 
 The [five-variable example](Beavers/FiveTen.lean) excludes these faces, again in order $x_4,\ldots,x_0$.
 
@@ -261,7 +263,9 @@ The matching [upper bound](Beavers/FiveTenUpper.lean) starts with a saturated fo
 
 Once every clause has width at least three, each variable can occur at most six times in a counterexample. Counting occurrences gives $3\cdot10 \le 6\cdot5$ with equality, so every clause has width three. [CoverTernaryProof.lean](Beavers/CoverTernaryProof.lean) normalizes one clause to `000**` and verifies the remaining search. Lean checks all 131 resulting tree certificates. Run `python3 tools/ternary.py` to regenerate the hints.
 
-The [six-variable example](Beavers/SixTen.lean) needs **at least 16 ER steps**. It is `mu_6_10_5307.cnf` in [Peitl and Szeider’s catalogue](https://doi.org/10.5281/zenodo.3951546). In order $x_5,\ldots,x_0$, the excluded faces are
+### Why six variables and ten clauses take exactly sixteen steps
+
+The [six-variable example](Beavers/SixTen.lean) needs [exactly 16 steps in both systems](Beavers/Bounds.lean). It is `mu_6_10_5307.cnf` in [Peitl and Szeider’s catalogue](https://doi.org/10.5281/zenodo.3951546). In order $x_5,\ldots,x_0$, the excluded faces are
 
 ```text
 ****00   *0*1*1   0**11*   0010**   01**01
@@ -274,7 +278,13 @@ At cost 15, one indispensable gate leaves at most 14 resolutions for 13 distinct
 
 [ThreeBlocks.lean](Beavers/ThreeBlocks.lean) starts with three pairs of private assignment blocks. A shared clause that splits a block incurs an extra charge. Otherwise it can touch at most one of the pairs without covering an entire pair and earning the extra charge there. Two shared lines leave at least one pair for the empty clause, which also earns the extra charge. The [certificate](Beavers/TripleCertificate.lean) checks two choices of the third pair, so every possible gate is covered.
 
-The [seven-variable example](Beavers/SevenTen.lean) needs **at least 15 ER steps**. It is `rsmu/rsmu_7_10/mu_101.cnf` in the same catalogue. In order $x_6,\ldots,x_0$, the excluded faces are
+The [upper bound](Beavers/SixTenExact.lean) starts by saturating the formula. If a sign occurs only once, [SixTenStructure.lean](Beavers/SixTenStructure.lean) either eliminates a variable in at most three steps and uses the 13-step bound for five variables and nine clauses, or finds another literal that occurs at least five times with at least two occurrences of its opposite. Splitting on this literal costs at most $5+10+1=16$ steps.
+
+Otherwise a binary clause gives 41 starting triples up to symmetry. If all clauses have width at least three, one must be ternary because ten clauses of width four or more exclude at most 40 of the 64 assignments. Normalize it to `000***`. In either search, each selected clause must retain a private assignment on both sides of every variable missing from it. [CoverProtect.lean](Beavers/CoverProtect.lean) uses this requirement to discard candidates. The [kernel checks](Beavers/CoverSixTenCases.lean) cover 82,770 completions with a binary clause and 5,745 without one. Only 11 certificates use a shared line. Run `python3 tools/cover_six_ten.py` with Python 3.10+ and a C++20 compiler supporting 128-bit integers to regenerate the hints.
+
+### Why seven variables and ten clauses take exactly fifteen steps
+
+The [seven-variable example](Beavers/SevenTen.lean) needs **exactly 15 steps**. It is `rsmu/rsmu_7_10/mu_101.cnf` in the same catalogue. In order $x_6,\ldots,x_0$, the excluded faces are
 
 ```text
 *****00   ****0*1   **00*1*   00*1***   *11*1**
@@ -286,8 +296,6 @@ The [seven-variable example](Beavers/SevenTen.lean) needs **at least 15 ER steps
 The preliminary upper bounds $B(7,10)\le17$ and $B(8,11)\le20$ use [OneConflict.lean](Beavers/OneConflict.lean). In a minimal problem with one more clause than variables, two clauses must conflict if their private assignments span their respective faces. To see this, contract a variable occurring only once in each sign. If the two clauses do not already conflict on it, both can be kept and no new active literal appears on either one. Repeat in the smaller problem.
 
 [ThreeSplit.lean](Beavers/ThreeSplit.lean) applies this to a split on the most frequent literal. When one branch has deficiency one and the other deletes two clauses, those two clauses retain their private assignments on the first branch. They therefore conflict. Unless another variable already gives a cheap split, the conflicting variable has a sign occurring at most once in the second branch. This saves one resolution by [HardTwo.lean](Beavers/HardTwo.lean). [SevenTenUpper.lean](Beavers/SevenTenUpper.lean) handles the remaining case where all signs occur twice by finding a binary clause and eliminating one of its variables.
-
-### Why seven variables and ten clauses take exactly fifteen steps
 
 The [matching upper bound](Beavers/SevenTenExact.lean) starts by saturating the formula. [SevenTenStructure.lean](Beavers/SevenTenStructure.lean) shows that in a hypothetical counterexample every literal occurs two to four times. If one sign occurs at least three times, its opposite occurs exactly twice. Setting the frequent sign true leaves a minimal problem with one more clause than active variables.
 

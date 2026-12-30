@@ -215,6 +215,21 @@ theorem B_five_nine : B 5 9 = 13 := exact_of_bounds (by decide)
 
 theorem B_five_ten : B 5 10 = 15 := exact_of_bounds (by decide)
 
+theorem B_six_ten : B 6 10 = 16 := exact_of_bounds (by decide)
+
+theorem Resolution.B_six_ten : Resolution.B 6 10 = 16 :=
+  Resolution.exact_of_bounds (by decide)
+
+namespace Certificate.SixTen
+
+theorem ordinary_minimum : Resolution.Minimum formula 16 :=
+  ⟨(Resolution.B_six_ten ▸ (Resolution.B_spec 6 10).1 _ instance_ok),fun _ p => cost p.finish⟩
+
+theorem minimum : Minimum formula 16 :=
+  ⟨ordinary_minimum.1.finish,fun _ => cost⟩
+
+end Certificate.SixTen
+
 theorem B_seven_ten : B 7 10 = 15 := exact_of_bounds (by decide)
 
 theorem B_six_nine : B 6 9 = 13 := exact_of_bounds (by decide)
@@ -277,19 +292,19 @@ theorem eq_of_bounds {n m} (h : lower n m = upper n m) : Beavers.B n m = B n m :
   omega
 
 set_option maxHeartbeats 6000000 in
-private theorem small_table : ∀ n ∈ List.range 9, ∀ m ∈ List.range 17,
-    (n ≤ 4 ∨ m ≤ 9 → lower n m = upper n m) ∧
+private theorem small_table : ∀ n ∈ List.range 10, ∀ m ∈ List.range 17,
+    (n ≤ 4 ∨ m ≤ 10 → lower n m = upper n m) ∧
     (n ≤ 4 ∨ m ≤ 9 → upper n m ≤ m+4) := by decide +kernel
 
-private theorem small_size {n m} (ok : feasible n m) (h : n ≤ 4 ∨ m ≤ 9) :
-    n ∈ List.range 9 ∧ m ∈ List.range 17 := by
+private theorem small_size {n m} (ok : feasible n m) (h : n ≤ 4 ∨ m ≤ 10) :
+    n ∈ List.range 10 ∧ m ∈ List.range 17 := by
   simp only [feasible,Bool.and_eq_true,decide_eq_true_eq] at ok
   have : n ≤ 4 → 2^n ≤ 16 := fun le => Nat.pow_le_pow_right (by decide : 0 < 2) le
   simp only [List.mem_range]
   omega
 
-/-- Equality of the maxima up to nine clauses, or up to four variables. -/
-theorem eq_small {n m} (h : n ≤ 4 ∨ m ≤ 9) : Beavers.B n m = B n m := by
+/-- Equality of the maxima up to ten clauses, or up to four variables. -/
+theorem eq_small {n m} (h : n ≤ 4 ∨ m ≤ 10) : Beavers.B n m = B n m := by
   by_cases ok : feasible n m
   · obtain ⟨a,b⟩ := small_size ok h
     exact eq_of_bounds ((small_table n a m b).1 h)
@@ -299,7 +314,7 @@ theorem eq_small {n m} (h : n ≤ 4 ∨ m ≤ 9) : Beavers.B n m = B n m := by
 each individual formula, at every step budget. -/
 theorem small_iff {n m F k} (e : Eligible n m F) (h : n ≤ 4 ∨ m ≤ 9) :
     Beavers.Refutes F k ↔ Refutes F k := by
-  obtain ⟨a,b⟩ := small_size e.feasible h
+  obtain ⟨a,b⟩ := small_size e.feasible (by omega)
   exact iff_of_upper e (Or.inl (Nat.le_trans (le_upper n m) ((small_table n a m b).2 h)))
 
 /-- At ten clauses only the six-variable column could have a strict
@@ -318,8 +333,20 @@ theorem B_clauses (n m) : B n m ≤ Small.cap m := by
   exact Small.by_clauses m e.core.toState (List.Subset.refl _) (Nat.le_of_eq e.size)
 
 theorem B_nine_upper (n) : B n 9 ≤ 13 := by
-  rw [← eq_small (Or.inr (Nat.le_refl _))]
+  rw [← eq_small (Or.inr (by decide))]
   exact Beavers.B_nine_upper n
 
+theorem B_ten_upper (n) : B n 10 ≤ 16 := by
+  by_cases ok : feasible n 10
+  · have t : ∀ i ∈ List.range 10, upper i 10 ≤ 16 := by decide +kernel
+    simp [feasible] at ok
+    exact Nat.le_trans (le_upper n 10) (t n (List.mem_range.mpr ok.1))
+  rw [B_empty ok]
+  decide
+
 end Resolution
+
+theorem B_ten_upper (n) : B n 10 ≤ 16 :=
+  Nat.le_trans (Resolution.er_le n 10) (Resolution.B_ten_upper n)
+
 end Beavers

@@ -1,4 +1,5 @@
 import Beavers.CoverTernaryCase
+import Beavers.CoverCoords
 
 /-! Any saturated, nonsingular five-variable core consisting of ten
 ternary clauses has a resolution tree with at most fifteen steps. -/
@@ -62,61 +63,10 @@ theorem verified : Verified grid 15 := by
     · exact testTree_sound sup (by assumption)
     · contradiction
 
-private def used (c i : Nat) := c.testBit i || c.testBit (5+i)
-private def coords (c : Nat) := (List.range 5).filter (used c)
-
-/-- Put the three occupied coordinates last and orient them positively. -/
-private def normal (c : Nat) : Change :=
-  let p := ((List.range 5).filter fun i => !(used c i)) ++ coords c
-  let ix := fun i => p[i]?.getD 0
-  ⟨ix,fun i => c.testBit (ix i),false⟩
-
 set_option maxHeartbeats 6000000 in
-private theorem normalized : ∀ c ∈ List.range 1024, Valid 5 c → (coords c).length = 3 →
-    ternary.testBit (slot c) ∧ (normal c).Good 5 ∧ (normal c).trans 5 c = 896 := by
+private theorem normalized : ∀ c ∈ List.range 1024, Valid 5 c → (coords 5 c).length = 3 →
+    ternary.testBit (slot c) ∧ (normal 5 c).Good 5 ∧ (normal 5 c).trans 5 c = 896 := by
   decide +kernel
-
-private theorem width {B L} (b : Basis 5 B L) (nd : L.Nodup) (C : Clause) :
-    (coords (encode 5 B C)).length = (vars C L).length := by
-  let S := coords (encode 5 B C)
-  let f := fun i => (B i).1
-  have bound {i} (m : i ∈ S) := List.mem_range.mp (List.mem_filter.mp m).1
-  have sn : S.Nodup := List.nodup_range.sublist List.filter_sublist
-  have tn : (S.map f).Nodup := List.pairwise_map.mpr (List.Pairwise.imp_of_mem
-    (fun a z n e => n (b.unique _ (bound a) _ (bound z) e)) sn)
-  have vn : (vars C L).Nodup := nd.sublist List.filter_sublist
-  have occ (i) (a : i < 5) : i ∈ S ↔ C (f i,true) ∨ C (f i,false) := by
-    simp only [S,coords,List.mem_filter,List.mem_range,a,true_and,used,Bool.or_eq_true,
-      low_bit a,high_bit a,f]
-    cases B i with
-    | mk x y => cases y <;> simp [flip,or_comm]
-  have p : (S.map f).Perm (vars C L) := by
-    apply (List.perm_ext_iff_of_nodup tn vn).mpr
-    intro x
-    rw [List.mem_map,mem_vars]
-    constructor
-    · rintro ⟨i,m,rfl⟩
-      exact ⟨b.mem _ (bound m),(occ _ (bound m)).mp m⟩
-    rintro ⟨m,z⟩
-    obtain ⟨i,a,rfl⟩ := b.all x m
-    exact ⟨i,(occ _ a).mpr z,rfl⟩
-  simpa only [List.length_map] using p.length_eq
-
-private theorem start {L : List Nat} (nd : L.Nodup) (dim : L.length = 5) :
-    ∃ B, Basis 5 B L := by
-  let B (i : Nat) : Lit := (L[i]?.getD 0,true)
-  have read (i : Nat) (p : i < 5) : (B i).1 = L[i]'(dim.symm ▸ p) := by
-    simp [B,List.getElem?_eq_getElem (show i < L.length by omega)]
-  refine ⟨B,by decide,?_,?_,?_⟩
-  · intro i p
-    rw [read i p]
-    exact List.getElem_mem _
-  · intro i p j q e
-    rw [read i p,read j q] at e
-    exact nd.getElem_inj.mp e
-  intro x m
-  obtain ⟨i,p,e⟩ := List.getElem_of_mem m
-  exact ⟨i,by omega,(read i (by omega)).trans e⟩
 
 private theorem pair {T c d} (t : Target 5 T) (m : c ∈ T) (a : d ∈ T) (n : c ≠ d) :
     (load db (slot c)).testBit (grid.slot d) :=
@@ -127,12 +77,12 @@ theorem solve {F A L} (h : Input F A L) (dim : L.length = 5) (len : F.length = 1
   have key {B} (b : Basis 5 B L) {C} (c : C ∈ F) :=
     normalized _ (List.mem_range.mpr (h.valid b c).1) (h.valid b c)
       ((width b h.core.nd C).trans (w _ c))
-  obtain ⟨B,b⟩ := start h.core.nd dim
+  obtain ⟨B,b⟩ := start (by decide : 0 < 5) h.core.nd dim
   obtain ⟨C,c⟩ := List.exists_mem_of_length_pos (show 0 < F.length by omega)
   obtain ⟨_,good,eq⟩ := key b c
   have s := Change.basis good b
   have t := h.target s
-  have m : 896 ∈ F.map (encode 5 ((normal (encode 5 B C)).act B)) :=
+  have m : 896 ∈ F.map (encode 5 ((normal 5 (encode 5 B C)).act B)) :=
     List.mem_map.mpr ⟨C,c,(Change.apply_code good B C).trans eq⟩
   obtain ⟨stream,ok⟩ := checked
   apply verified.exhaustive t (fun j u => h.supplied s u) (by rw [List.length_map,len]; decide)

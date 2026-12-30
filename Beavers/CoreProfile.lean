@@ -2,6 +2,7 @@ import Beavers.Number
 import Beavers.CoreStep
 import Beavers.Three
 import Beavers.FiveTenUpper
+import Beavers.SixTenExact
 import Beavers.SevenTenExact
 
 /-! Proposed costs for exact minimal problems and for their subproblems.
@@ -14,27 +15,28 @@ private def pair (r p : List Nat) : Row :=
 def row : Nat → Row
   | 5 => pair [0,0,0,0,0,0,5,9,10,13,15,20,23,23,23,25,25]
               [0,0,1,2,3,5,7,9,11,13,15,20,23,23,23,25,25]
-  | 6 => pair [0,0,0,0,0,0,0,6,11,13,20,23,27,32,37,41,47]
-              [0,0,1,2,3,5,7,9,11,13,20,23,27,32,37,41,47]
-  | 7 => pair [0,0,0,0,0,0,0,0,7,13,15,25,32,41,48,53,61]
-              [0,0,1,2,3,5,7,9,11,13,20,25,32,41,48,53,61]
-  | 8 => pair [0,0,0,0,0,0,0,0,0,8,15,20,29,41,53,67,83]
-              [0,0,1,2,3,5,7,9,11,13,20,25,32,41,53,67,83]
-  | 9 => pair [0,0,0,0,0,0,0,0,0,0,9,17,29,36,50,71,86]
-              [0,0,1,2,3,5,7,9,11,13,20,25,32,41,53,71,86]
+  | 6 => pair [0,0,0,0,0,0,0,6,11,13,16,23,27,32,37,41,47]
+              [0,0,1,2,3,5,7,9,11,13,16,23,27,32,37,41,47]
+  | 7 => pair [0,0,0,0,0,0,0,0,7,13,15,25,28,37,47,51,61]
+              [0,0,1,2,3,5,7,9,11,13,16,25,28,37,47,51,61]
+  | 8 => pair [0,0,0,0,0,0,0,0,0,8,15,20,29,41,51,63,76]
+              [0,0,1,2,3,5,7,9,11,13,16,25,29,41,51,63,76]
+  | 9 => pair [0,0,0,0,0,0,0,0,0,0,9,17,29,36,50,71,83]
+              [0,0,1,2,3,5,7,9,11,13,16,25,29,41,51,71,83]
   | 10 => pair [0,0,0,0,0,0,0,0,0,0,0,10,19,33,47,66,87]
-              [0,0,1,2,3,5,7,9,11,13,20,25,32,41,53,71,87]
-  | 11 => pair [0,0,0,0,0,0,0,0,0,0,0,0,11,21,37,54,81]
-              [0,0,1,2,3,5,7,9,11,13,20,25,32,41,53,71,87]
+              [0,0,1,2,3,5,7,9,11,13,16,25,29,41,51,71,87]
+  | 11 => pair [0,0,0,0,0,0,0,0,0,0,0,0,11,21,37,53,81]
+              [0,0,1,2,3,5,7,9,11,13,16,25,29,41,51,71,87]
   | 12 => pair [0,0,0,0,0,0,0,0,0,0,0,0,0,12,23,41,67]
-              [0,0,1,2,3,5,7,9,11,13,20,25,32,41,53,71,87]
+              [0,0,1,2,3,5,7,9,11,13,16,25,29,41,51,71,87]
   | n => ⟨profile n,profile n⟩
 
 def Claim (n m k : Nat) :=
   m ≤ n ∨ (m = n+1 ∧ n ≤ k) ∨ (m = n+2 ∧ 2*n-1 ≤ k) ∨
   (4 ≤ n ∧ m = n+3 ∧ 4*n-7 ≤ k) ∨
   (n = 5 ∧ m = 8 ∧ 10 ≤ k) ∨ (n = 5 ∧ m = 10 ∧ 15 ≤ k) ∨
-  (n = 7 ∧ m = 10 ∧ 15 ≤ k) ∨ (n = 8 ∧ m = 11 ∧ 20 ≤ k) ∨
+  (n = 6 ∧ m = 10 ∧ 16 ≤ k) ∨ (n = 7 ∧ m = 10 ∧ 15 ≤ k) ∨
+  (n = 8 ∧ m = 11 ∧ 20 ≤ k) ∨
   profile n m ≤ k ∨
   (m ≤ n+n+1 ∧ deficiencyCost n m ≤ k) ∨
   Check n m k (row (n-1)) (row (n-2)) (row (n-3))
@@ -66,13 +68,14 @@ theorem sound {n m} (hn : n ≤ tableVariables) (hm : m ≤ tableClauses) : Soun
       intro F A L s dim len
       rcases (valid hn (Nat.le_trans hi hm)).1 with t | ⟨a,t⟩ | ⟨a,t⟩ |
           ⟨dim3,len3,t⟩ | ⟨rfl,rfl,t⟩ | ⟨rfl,rfl,t⟩ |
-          ⟨rfl,rfl,t⟩ | ⟨rfl,rfl,t⟩ | t | ⟨limit,t⟩ | step
+          ⟨rfl,rfl,t⟩ | ⟨rfl,rfl,t⟩ | ⟨rfl,rfl,t⟩ | t | ⟨limit,t⟩ | step
       · have := s.tarsi; omega
       · exact (s.one (by omega)).mono (by omega)
       · exact (s.two (by omega)).mono (by omega)
       · exact (s.three (by omega) (by omega)).mono (by omega)
       · exact (five_eight_ten s dim len).mono t
       · exact (five_ten_fifteen s dim len).mono t
+      · exact (six_ten_sixteen s dim len).mono t
       · exact (seven_ten_fifteen s dim len).mono t
       · exact (eight_eleven_twenty s dim len).mono t
       · exact (profile_ok n i s.toProblem (List.Subset.refl _) dim (by omega)).mono t

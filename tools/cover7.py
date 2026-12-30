@@ -4,21 +4,17 @@ Run from the root with Python 3.10+ and a C++20 compiler supporting unsigned
 128-bit integers. All choices, coverage and proof steps are checked in Lean.
 """
 import argparse
-from concurrent.futures import ThreadPoolExecutor
-from itertools import permutations
 import os
 from pathlib import Path
-import subprocess
 from tempfile import TemporaryDirectory
 
-from coverlib import Cube, chunks, indices, pack, roots
+from coverlib import Cube, chunks, pack, roots
+from coverplan import choices, compile_search, move_stream, run
 
 DIM = 7
 N = 1 << DIM
-AXES = range(DIM)
 cube = Cube(DIM)
 SIZE = len(cube.codes)
-ALL = (1 << SIZE)-1
 
 
 def write_if_changed(path, text):
@@ -49,86 +45,13 @@ def combine (n x y : Nat) := x + (y <<< n)
     write_if_changed(Path("Beavers/CoverSevenData.lean"), text)
 
 
-def actions(prefix):
-    """Match columns agreeing up to sign, allowing permutations of the faces."""
-    def columns(rows):
-        return [tuple((a >> j & 1) - (a >> (DIM+j) & 1) for a in rows) for j in AXES]
-
-    def key(x):
-        return max(x, tuple(-v for v in x))
-
-    old = columns(prefix)
-    target = [key(x) for x in old]
-    groups = [(k, [i for i in AXES if target[i] == k]) for k in sorted(set(target))]
-    for perm in permutations(prefix):
-        if any(a.bit_count() != b.bit_count() for a, b in zip(prefix, perm)):
-            continue
-        new = columns(perm)
-        keys = [key(x) for x in new]
-        if sorted(keys) == sorted(target):
-            yield [(not any(k), out, [(j, k != new[j]) for j in AXES if keys[j] == k],
-                    [old[i] != k for i in out]) for k, out in groups]
-
-
-def change(action, c):
-    """Return a canonical image and a packed signed coordinate change."""
-    perm = [0]*DIM
-    signs = code = 0
-    for free, out, choices, inv in action:
-        values = []
-        for j, r in choices:
-            v = (c >> (j+DIM*r) & 1) - (c >> (j+DIM*(1-r)) & 1)
-            if free and v == -1:
-                r, v = True, 1
-            values.append((v, j, r))
-        values.sort(key=lambda x: (-abs(x[0]), x[0]))
-        for i, b, (v, j, r) in zip(out, inv, values, strict=True):
-            perm[i] = j
-            if r ^ b:
-                signs |= 1 << i
-            if v:
-                code |= 1 << (i+DIM*((v < 0) ^ b))
-    return code, sum(v << (3*i) for i, v in enumerate(perm)) + (signs << 21)
-
-
-def choices(prefix):
-    live, avail = cube.vertices, ALL
-    for c in prefix:
-        i = cube.slot[c]
-        live &= ~cube.faces[i]
-        avail &= cube.allow[i]
-    acts = list(actions(prefix))
-    table = {i: min(change(a, cube.codes[i]) for a in acts)
-             for i in indices(avail) if cube.faces[i] & live}
-    sets = {}
-    for v in indices(live):
-        images = frozenset(table[i][0] for i in indices(cube.through[v] & avail))
-        sets.setdefault(images, v)
-    return avail, table, sets
-
-
-def run(exe, jobs, prefixes, estimate):
-    """Batch many prefixes in one invocation to amortize table construction."""
-    def task(part):
-        inputs = "".join(" ".join(map(str, [len(p), *p])) + "\n" for p in part)
-        cmd = [exe, "--estimate"] if estimate else [exe]
-        lines = subprocess.check_output(cmd, input=inputs, text=True).splitlines()
-        return dict(zip(part, lines, strict=True))
-
-    result = {}
-    with ThreadPoolExecutor(jobs) as pool:
-        for batch in pool.map(task, [prefixes[j::jobs] for j in range(jobs)]):
-            result.update(batch)
-    return result
-
-
 def choose_splits(exe, jobs, prefixes, pivots, leaves, first):
     """Prefer a vertex giving few search nodes and small certificates.
 
     For a large fourth-clause branch, split once more before the main search.
     The scores are used only to select hints, never to discard any candidate.
     """
-    options = {r: choices(r) for r in prefixes}
+    options = {r: choices(cube, r) for r in prefixes}
     probes = [(c, *r) for r, (_, _, sets) in options.items()
               for c in sorted(set().union(*sets))]
     estimates = run(exe, jobs, probes, True)
@@ -137,16 +60,13 @@ def choose_splits(exe, jobs, prefixes, pivots, leaves, first):
         scores = {}
         sizes = {}
         for c in set().union(*sets):
-            nodes, complete, _, length = map(int, estimates[c, *r].split())
+            nodes, complete, _, length = map(int, estimates[(c, *r)].split())
             sizes[c] = nodes
             scores[c] = (10*nodes + 5*(length+20*complete) + (0 if first else 100)
                          + 3*max(0, nodes-(2000 if first else 800)))
         children = min(sets, key=lambda group: sum(scores[c] for c in group))
         v = sets[children]
-        moves = 1
-        for i in reversed(list(indices(cube.through[v] & avail))):
-            assert table[i][0] in children
-            moves = (moves << 28) | table[i][1]
+        moves = move_stream(cube, avail, table, v, children)
         pivots[r] = sorted(children), v, moves
         for c in sorted(children):
             dest = split_again if first and sizes[c] >= 1400 else leaves
@@ -184,14 +104,14 @@ def group(name, r, cs, pivots, solutions):
     def finish(bs):
         p = f"{name}_{len(names)}"
         names.append(p)
-        hints = ",\n   ".join(chunks(solutions[c, *r][1]) for c in bs)
+        hints = ",\n   ".join(chunks(solutions[(c, *r)][1]) for c in bs)
         output.append(f"private theorem {p} : Children {compact(r)} {compact(bs)} :=\n"
                       f"  batch_ok\n  [{hints}] (by decide) (by decide +kernel)\n\n")
 
     bs = []
     size = 0
     for c in cs:
-        n, _ = solutions[c, *r]
+        n, _ = solutions[(c, *r)]
         if bs and size+n > 650:
             finish(bs)
             bs = []
@@ -216,7 +136,7 @@ def parent(i, r, cs, v, s, direct, idx):
     a = append(["block"+str(i)]+names)
     h = (f"theorem root{i}{args} : Solved {compact(r)} :=\n"
          f"  split_ok {v} ({chunks(s)})\n    {a} (by decide +kernel)\n\n")
-    q = f"  · exact root{i}" + "".join(f" block{idx[c, *r]}" for c in extra) + "\n"
+    q = f"  · exact root{i}" + "".join(f" block{idx[(c, *r)]}" for c in extra) + "\n"
     return h, q
 
 
@@ -227,7 +147,7 @@ def generate(pivots, solutions, count=20):
     idx = {r: i for i, r in enumerate(pivots)}
     for i, (r, (cs, v, s)) in enumerate(pivots.items()):
         direct = [c for c in cs if (c, *r) in solutions]
-        n = sum(solutions[c, *r][0] for c in direct)
+        n = sum(solutions[(c, *r)][0] for c in direct)
         text = group("block"+str(i), r, direct, pivots, solutions)
         if len(r) == 3:
             h, q = parent(i, r, cs, v, s, direct, idx)
@@ -266,8 +186,7 @@ def main():
     pivots, leaves = {}, []
     with TemporaryDirectory() as temp:
         exe = Path(temp)/"cover7"
-        subprocess.run([os.environ.get("CXX", "c++"), "-std=c++20", "-O3",
-                        "tools/cover7.cpp", "-o", exe], check=True)
+        compile_search(DIM, exe)
         rs = [tuple(r) for r in roots(DIM)]
         more = choose_splits(exe, args.jobs, rs, pivots, leaves, True)
         choose_splits(exe, args.jobs, more, pivots, leaves, False)
